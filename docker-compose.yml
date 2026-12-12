@@ -1,0 +1,16 @@
+services:
+  planner:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    ports:
+      - "8000:8000"
+    environment:
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      TOTAL_BUDGET_USD: ${TOTAL_BUDGET_USD:-5.0}
+      PER_REQUEST_CAP_USD: ${PER_REQUEST_CAP_USD:-0.05}
+    volumes:
+      - ./config:/app/config
+      - ./reports:/app/reports
+    restart: unless-stopped
