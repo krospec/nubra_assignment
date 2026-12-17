@@ -1,0 +1,184 @@
+as_of_date: "2026-12-15"
+
+authority_ranks:
+  sebi_regulation: 1
+  sebi_circular: 1
+  nse_circular: 2
+  nse_annexure: 2
+  nse_faq: 3
+
+documents:
+  "01_SEBI_2025-02-04_Retail-Algo-Framework.pdf":
+    issuer: SEBI
+    authority: sebi_circular
+    date: "2025-02-04"
+    status: current
+  "02_SEBI_2025-09-30_Glide-Path.pdf":
+    issuer: SEBI
+    authority: sebi_circular
+    date: "2025-09-30"
+    status: current
+  "03_NSE_2025-05-05_Implementation-Standards.pdf":
+    issuer: NSE
+    authority: nse_circular
+    date: "2025-05-05"
+    status: current
+  "04_NSE_2025-07-22_Retail-Algo-Covering-Circular.pdf":
+    issuer: NSE
+    authority: nse_circular
+    date: "2025-07-22"
+    status: current
+  "05_NSE_2025-07-22_Annexure-I_Operational-Modalities.pdf":
+    issuer: NSE
+    authority: nse_annexure
+    date: "2025-07-22"
+    status: current
+  "06_NSE_2025-07-22_Annexure-2_Empanelment-Criteria.docx":
+    issuer: NSE
+    authority: nse_annexure
+    date: "2025-07-22"
+    status: current
+  "07_NSE_2025-07-22_Annexure-9_Client-Terms.docx":
+    issuer: NSE
+    authority: nse_annexure
+    date: "2025-07-22"
+    status: current
+  "08_NSE_2025-09-19_Corrigendum.pdf":
+    issuer: NSE
+    authority: nse_circular
+    date: "2025-09-19"
+    status: current
+  "09_NSE_2025-11-03_Retail-Algo-FAQ.pdf":
+    issuer: NSE
+    authority: nse_faq
+    date: "2025-11-03"
+    status: current
+  "10_NSE_2025-04-29_Trading-Software-Circular.pdf":
+    issuer: NSE
+    authority: nse_circular
+    date: "2025-04-29"
+    status: superseded
+    replaced_by: "11_NSE_2026-04-30_Trading-Software-Circular.pdf"
+  "11_NSE_2026-04-30_Trading-Software-Circular.pdf":
+    issuer: NSE
+    authority: nse_circular
+    date: "2026-04-30"
+    status: current
+  "12_NSE_2026-11-20_Static-IP-Undertaking.pdf":
+    issuer: NSE
+    authority: nse_circular
+    date: "2026-11-20"
+    status: current
+  "13_SEBI_RA-Regulations_as-of-2025-11-25.pdf":
+    issuer: SEBI
+    authority: sebi_regulation
+    date: "2025-11-25"
+    status: superseded
+    replaced_by: "14_SEBI_RA-Regulations_as-of-2026-10-10.pdf"
+  "14_SEBI_RA-Regulations_as-of-2026-10-10.pdf":
+    issuer: SEBI
+    authority: sebi_regulation
+    date: "2026-10-10"
+    status: current
+  "15_SEBI_2026-02-06_RA-Master-Circular.pdf":
+    issuer: SEBI
+    authority: sebi_circular
+    date: "2026-02-06"
+    status: current
+  "16_SEBI_2026-06_Trading-Software-and-2FA.pdf":
+    issuer: SEBI
+    authority: sebi_circular
+    date: "2026-06"
+    status: uncertain
+    retrieval: exclude_by_default
+
+amendments:
+  - id: retail_algo_implementation_timeline
+    by: "02_SEBI_2025-09-30_Glide-Path.pdf"
+    targets:
+      - document: "01_SEBI_2025-02-04_Retail-Algo-Framework.pdf"
+        pages: [6]
+        text_contains: ["applicable with effect", "August 01, 2025"]
+      - document: "04_NSE_2025-07-22_Retail-Algo-Covering-Circular.pdf"
+        pages: [1]
+        text_contains: ["implementation date", "1st August 2025"]
+    summary: "The glide path governs implementation dates; all brokers are covered from 2026-04-01."
+    evidence:
+      - document: "02_SEBI_2025-09-30_Glide-Path.pdf"
+        page: 1
+        quote: "timeline for implementation of circular was extended to October 01, 2025"
+      - document: "02_SEBI_2025-09-30_Glide-Path.pdf"
+        page: 2
+        quote: "W.e.f. April 01, 2026, algo framework specified in circular dated February 04, 2025"
+
+  - id: nse_operational_modalities_corrigendum
+    by: "08_NSE_2025-09-19_Corrigendum.pdf"
+    targets:
+      - document: "05_NSE_2025-07-22_Annexure-I_Operational-Modalities.pdf"
+        pages: [2]
+        clauses: ["2.1"]
+      - document: "05_NSE_2025-07-22_Annexure-I_Operational-Modalities.pdf"
+        pages: [3]
+        clauses: ["2.4.1", "2.4.1.1"]
+      - document: "05_NSE_2025-07-22_Annexure-I_Operational-Modalities.pdf"
+        pages: [5]
+        clauses: ["6.2.1", "6.2.2", "6.2.3"]
+      - document: "06_NSE_2025-07-22_Annexure-2_Empanelment-Criteria.docx"
+        blocks: [7, 14]
+    summary: "The corrigendum revises specified operational modalities and Annexure 2 criteria, and deletes a paragraph from the Auditor's Certificate."
+    evidence:
+      - document: "08_NSE_2025-09-19_Corrigendum.pdf"
+        page: 1
+        quote: "the following sections of the NSE circular NSE/INVG/69255 dated July 22, 2025 shall stand revised"
+      - document: "08_NSE_2025-09-19_Corrigendum.pdf"
+        page: 3
+        quote: "the empanelment will be a provisional empanelment subject to completion of the ISO certification within 3 months"
+      - document: "08_NSE_2025-09-19_Corrigendum.pdf"
+        page: 4
+        quote: "The para stands deleted from the declaration"
+
+  - id: static_ip_tech_savvy_client
+    by: "12_NSE_2026-11-20_Static-IP-Undertaking.pdf"
+    targets:
+      - document: "03_NSE_2025-05-05_Implementation-Standards.pdf"
+        pages: [2]
+        clauses: ["1", "5"]
+      - document: "03_NSE_2025-05-05_Implementation-Standards.pdf"
+        pages: [4]
+        clauses: ["4"]
+      - document: "09_NSE_2025-11-03_Retail-Algo-FAQ.pdf"
+        pages: [2, 3]
+        text_contains: ["static IP"]
+    topic: static_ip
+    summary: "For static-IP eligibility, use the newer requirement for clients developing their own algos using programming knowledge."
+    evidence:
+      - document: "12_NSE_2026-11-20_Static-IP-Undertaking.pdf"
+        page: 1
+        quote: "The Static IP is intended only for Tech-savvy Retail Investors who develop their own algos using programming knowledge"
+      - document: "12_NSE_2026-11-20_Static-IP-Undertaking.pdf"
+        page: 2
+        quote: "Trading Members and Algo Providers must not, under any circumstances, provide Static IP access"
+
+version_changes:
+  - older: "10_NSE_2025-04-29_Trading-Software-Circular.pdf"
+    newer: "11_NSE_2026-04-30_Trading-Software-Circular.pdf"
+    scope: entire_document
+    evidence:
+      document: "11_NSE_2026-04-30_Trading-Software-Circular.pdf"
+      page: 1
+      quote: "This consolidated circular replaces earlier consolidated circular NSE/MSD/67753 dated April 29, 2025"
+  - older: "13_SEBI_RA-Regulations_as-of-2025-11-25.pdf"
+    newer: "14_SEBI_RA-Regulations_as-of-2026-10-10.pdf"
+    scope: current_regulation_snapshot
+    evidence:
+      document: "14_SEBI_RA-Regulations_as-of-2026-10-10.pdf"
+      page: 21
+      quote: "the requirement to maintain call recordings of communications with clients which are institutional investors shall not be mandatory"
+
+precedence:
+  faq_conflict:
+    preferred_authority: nse_circular
+    evidence:
+      document: "09_NSE_2025-11-03_Retail-Algo-FAQ.pdf"
+      page: 1
+      quote: "In the event of any difference/ inconsistencies between the Information as provided herein and in the circulars, the Information in the circulars shall be construed as final and binding."

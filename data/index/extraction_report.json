@@ -1,0 +1,118 @@
+{
+  "documents": 16,
+  "pdf_pages": 596,
+  "docx_blocks": 40,
+  "ocr_attempted_pages": 12,
+  "ocr_selected_pages": 7,
+  "ocr_attempted_page_refs": [
+    {
+      "document": "03_NSE_2025-05-05_Implementation-Standards.pdf",
+      "page": 2
+    },
+    {
+      "document": "03_NSE_2025-05-05_Implementation-Standards.pdf",
+      "page": 3
+    },
+    {
+      "document": "03_NSE_2025-05-05_Implementation-Standards.pdf",
+      "page": 4
+    },
+    {
+      "document": "03_NSE_2025-05-05_Implementation-Standards.pdf",
+      "page": 6
+    },
+    {
+      "document": "05_NSE_2025-07-22_Annexure-I_Operational-Modalities.pdf",
+      "page": 16
+    },
+    {
+      "document": "14_SEBI_RA-Regulations_as-of-2026-10-10.pdf",
+      "page": 33
+    },
+    {
+      "document": "16_SEBI_2026-06_Trading-Software-and-2FA.pdf",
+      "page": 123
+    },
+    {
+      "document": "16_SEBI_2026-06_Trading-Software-and-2FA.pdf",
+      "page": 147
+    },
+    {
+      "document": "16_SEBI_2026-06_Trading-Software-and-2FA.pdf",
+      "page": 151
+    },
+    {
+      "document": "16_SEBI_2026-06_Trading-Software-and-2FA.pdf",
+      "page": 176
+    },
+    {
+      "document": "16_SEBI_2026-06_Trading-Software-and-2FA.pdf",
+      "page": 183
+    },
+    {
+      "document": "16_SEBI_2026-06_Trading-Software-and-2FA.pdf",
+      "page": 192
+    }
+  ],
+  "ocr_selected_page_refs": [
+    {
+      "document": "03_NSE_2025-05-05_Implementation-Standards.pdf",
+      "page": 2
+    },
+    {
+      "document": "03_NSE_2025-05-05_Implementation-Standards.pdf",
+      "page": 3
+    },
+    {
+      "document": "03_NSE_2025-05-05_Implementation-Standards.pdf",
+      "page": 4
+    },
+    {
+      "document": "03_NSE_2025-05-05_Implementation-Standards.pdf",
+      "page": 6
+    },
+    {
+      "document": "16_SEBI_2026-06_Trading-Software-and-2FA.pdf",
+      "page": 123
+    },
+    {
+      "document": "16_SEBI_2026-06_Trading-Software-and-2FA.pdf",
+      "page": 147
+    },
+    {
+      "document": "16_SEBI_2026-06_Trading-Software-and-2FA.pdf",
+      "page": 151
+    }
+  ],
+  "low_text_pages": [
+    {
+      "document": "05_NSE_2025-07-22_Annexure-I_Operational-Modalities.pdf",
+      "page": 16
+    },
+    {
+      "document": "14_SEBI_RA-Regulations_as-of-2026-10-10.pdf",
+      "page": 33
+    },
+    {
+      "document": "16_SEBI_2026-06_Trading-Software-and-2FA.pdf",
+      "page": 123
+    },
+    {
+      "document": "16_SEBI_2026-06_Trading-Software-and-2FA.pdf",
+      "page": 147
+    },
+    {
+      "document": "16_SEBI_2026-06_Trading-Software-and-2FA.pdf",
+      "page": 176
+    },
+    {
+      "document": "16_SEBI_2026-06_Trading-Software-and-2FA.pdf",
+      "page": 183
+    },
+    {
+      "document": "16_SEBI_2026-06_Trading-Software-and-2FA.pdf",
+      "page": 192
+    }
+  ],
+  "uncertain_document_pages": 244
+}

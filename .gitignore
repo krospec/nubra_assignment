@@ -41,12 +41,6 @@ ENV/
 .DS_Store
 Thumbs.db
 
-# Data / Index files (large generated artifacts)
-data/index/*.npy
-data/index/*.jsonl
-data/index/*.json
-!data/index/index_manifest.json
-
 # Reports (generated)
 reports/*.csv
 

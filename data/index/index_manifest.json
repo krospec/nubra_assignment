@@ -1,0 +1,16 @@
+{
+  "chunk_count": 5013,
+  "embedding_dimension": 384,
+  "embedding_model": "BAAI/bge-small-en-v1.5",
+  "embedding_revision": "5c38ec7c405ec4b44b94cc5a9bb96e735b38267a",
+  "embedding_device": "cpu",
+  "query_prefix": "Represent this sentence for searching relevant passages: ",
+  "normalized_embeddings": true,
+  "chunk_file_sha256": "243ef2bfdcc2fce13245766c890be789ceb784a356d23e60e80b2ac492360d52",
+  "status_counts": {
+    "current": 1957,
+    "amended_in_part": 17,
+    "superseded": 728,
+    "uncertain": 2311
+  }
+}

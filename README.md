@@ -30,11 +30,7 @@ $env:GROQ_API_KEY = "your-groq-key"
 ```
 
 The configured models use Gemini's OpenAI-compatible endpoint and Groq's
-OpenAI-compatible endpoint, plus a local Ollama `qwen2.5:3b-instruct` model.
-Ollama must be running on `127.0.0.1:11434`; run
-`ollama pull qwen2.5:3b-instruct` if that model is not installed. Local model
-provider-token prices are set to zero; electricity and hardware costs are not
-included. Groq's GPT-OSS route uses its documented `max_completion_tokens`
+OpenAI-compatible endpoint. Groq's GPT-OSS route uses its documented `max_completion_tokens`
 parameter with low reasoning effort and hidden reasoning output. Check your
 account's rate limits. The Gemini configured prices use the paid standard tier
 as a conservative estimate; free-tier eligibility and quotas vary. Provider
@@ -98,21 +94,21 @@ Tests use fake providers and do not require API keys.
 
 ## Docker
 
-Copy `.env.example` to `.env`, add any provider keys you intend to use, then
-build and start the service:
+1. Copy `.env.example` to `.env` and add your provider keys:
 
 ```powershell
 Copy-Item .env.example .env
+```
+
+2. Start the service with a single command:
+
+```powershell
 docker compose up --build
 ```
 
-The image installs Tesseract, downloads the pinned BGE embedding model during
-the build, and includes the prebuilt search index. `config/` is mounted so the
-optimizer can write `selected.yaml`, and `reports/` is mounted for
-optimizer/evaluation outputs. Restart the planner after optimization to load
-the new selection. For Ollama running on the Windows host, set the Ollama
-model's `base_url` in `config/models.yaml` to
-`http://host.docker.internal:11434/v1`.
+That’s it — the image installs Tesseract OCR, downloads the pinned BGE embedding model during the build, includes the prebuilt search index, and starts the API on `http://localhost:8000`.
+
+`config/` is mounted so the optimizer can write `selected.yaml`, and `reports/` is mounted for optimizer/evaluation outputs. Restart the planner after optimization to load the new selection.
 
 To run optimization inside the container:
 
@@ -120,6 +116,4 @@ To run optimization inside the container:
 docker compose run --rm planner python -m optimize --eval eval/scenarios.jsonl --min-quality 0.8 --budget-usd 5
 ```
 
-Live provider calls can incur cost; the optimizer’s `--budget-usd` is a hard
-upper bound on its measured LLM spend. Confirm configured prices and model
-availability before running live evaluations.
+Live provider calls can incur cost; the optimizer’s `--budget-usd` is a hard upper bound on its measured LLM spend. Confirm configured prices and model availability before running live evaluations.

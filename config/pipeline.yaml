@@ -1,15 +1,15 @@
 retrieval:
-  top_k: 12
-  candidate_k: 40
+  top_k: 20
+  candidate_k: 60
   max_queries: 6
 
 budgets:
-  per_request_cap_usd: 0.05
+  per_request_cap_usd: 0.10
 
 generation:
-  understand_max_tokens: 600
-  draft_max_tokens: 1800
-  verify_max_tokens: 800
-  json_repair_attempts: 1
-  max_quote_words: 25
-  quote_similarity_threshold: 0.9
+  understand_max_tokens: 800
+  draft_max_tokens: 2500
+  verify_max_tokens: 1000
+  json_repair_attempts: 2
+  max_quote_words: 30
+  quote_similarity_threshold: 0.85

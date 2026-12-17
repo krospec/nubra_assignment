@@ -1,8 +1,8 @@
 defaults:
   budget_usd: 5.00
-  retries: 1
-  backoff_seconds: 0.25
-  max_backoff_seconds: 4.0
+  retries: 3
+  backoff_seconds: 2.0
+  max_backoff_seconds: 16.0
 
 models:
   gemini-flash-lite:
@@ -10,11 +10,9 @@ models:
     base_url: https://generativelanguage.googleapis.com/v1beta/openai
     model: gemini-3.5-flash-lite
     api_key_env: GEMINI_API_KEY
-    # Client-side defaults; check the active AI Studio project limits.
-    rpm: 10
-    tpm: 30000
-    timeout_seconds: 60
-    # Paid standard-tier rates; free-tier eligibility and quotas vary.
+    rpm: 60
+    tpm: 240000
+    timeout_seconds: 90
     input_cost_per_million_usd: 0.30
     output_cost_per_million_usd: 2.50
 
@@ -23,38 +21,22 @@ models:
     base_url: https://api.groq.com/openai/v1
     model: openai/gpt-oss-20b
     api_key_env: GROQ_API_KEY
+    rpm: 60
+    tpm: 120000
+    timeout_seconds: 90
+    input_cost_per_million_usd: 0.17
+    output_cost_per_million_usd: 0.36
     max_output_tokens_parameter: max_completion_tokens
     reasoning_effort: low
     reasoning_format: hidden
-    # Conservative client-side limits below the documented developer-plan limits.
-    rpm: 60
-    tpm: 60000
-    timeout_seconds: 45
-    input_cost_per_million_usd: 0.17
-    output_cost_per_million_usd: 0.36
-
-  ollama-qwen2.5-3b:
-    provider: openai_compatible
-    base_url: http://127.0.0.1:11434/v1
-    model: qwen2.5:3b-instruct
-    api_key_env: null
-    rpm: 10
-    tpm: 60000
-    timeout_seconds: 120
-    # Provider token costs are zero; local compute and electricity are not priced.
-    input_cost_per_million_usd: 0.0
-    output_cost_per_million_usd: 0.0
 
 routes:
   understand:
-    - ollama-qwen2.5-3b
     - groq-gpt-oss-20b
     - gemini-flash-lite
   draft:
     - gemini-flash-lite
     - groq-gpt-oss-20b
-    - ollama-qwen2.5-3b
   verify:
     - groq-gpt-oss-20b
     - gemini-flash-lite
-    - ollama-qwen2.5-3b

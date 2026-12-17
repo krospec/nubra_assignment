@@ -1,0 +1,145 @@
+{
+  "records": 636,
+  "removed_headers": 173,
+  "removed_page_numbers": 328,
+  "removed_prior_text_blocks": 58,
+  "prior_text_pages": [
+    {
+      "document": "13_SEBI_RA-Regulations_as-of-2025-11-25.pdf",
+      "page": 1
+    },
+    {
+      "document": "13_SEBI_RA-Regulations_as-of-2025-11-25.pdf",
+      "page": 4
+    },
+    {
+      "document": "13_SEBI_RA-Regulations_as-of-2025-11-25.pdf",
+      "page": 8
+    },
+    {
+      "document": "13_SEBI_RA-Regulations_as-of-2025-11-25.pdf",
+      "page": 9
+    },
+    {
+      "document": "13_SEBI_RA-Regulations_as-of-2025-11-25.pdf",
+      "page": 10
+    },
+    {
+      "document": "13_SEBI_RA-Regulations_as-of-2025-11-25.pdf",
+      "page": 11
+    },
+    {
+      "document": "13_SEBI_RA-Regulations_as-of-2025-11-25.pdf",
+      "page": 12
+    },
+    {
+      "document": "13_SEBI_RA-Regulations_as-of-2025-11-25.pdf",
+      "page": 13
+    },
+    {
+      "document": "13_SEBI_RA-Regulations_as-of-2025-11-25.pdf",
+      "page": 21
+    },
+    {
+      "document": "13_SEBI_RA-Regulations_as-of-2025-11-25.pdf",
+      "page": 24
+    },
+    {
+      "document": "13_SEBI_RA-Regulations_as-of-2025-11-25.pdf",
+      "page": 27
+    },
+    {
+      "document": "13_SEBI_RA-Regulations_as-of-2025-11-25.pdf",
+      "page": 28
+    },
+    {
+      "document": "13_SEBI_RA-Regulations_as-of-2025-11-25.pdf",
+      "page": 29
+    },
+    {
+      "document": "13_SEBI_RA-Regulations_as-of-2025-11-25.pdf",
+      "page": 30
+    },
+    {
+      "document": "13_SEBI_RA-Regulations_as-of-2025-11-25.pdf",
+      "page": 32
+    },
+    {
+      "document": "13_SEBI_RA-Regulations_as-of-2025-11-25.pdf",
+      "page": 33
+    },
+    {
+      "document": "13_SEBI_RA-Regulations_as-of-2025-11-25.pdf",
+      "page": 34
+    },
+    {
+      "document": "13_SEBI_RA-Regulations_as-of-2025-11-25.pdf",
+      "page": 35
+    },
+    {
+      "document": "14_SEBI_RA-Regulations_as-of-2026-10-10.pdf",
+      "page": 1
+    },
+    {
+      "document": "14_SEBI_RA-Regulations_as-of-2026-10-10.pdf",
+      "page": 5
+    },
+    {
+      "document": "14_SEBI_RA-Regulations_as-of-2026-10-10.pdf",
+      "page": 8
+    },
+    {
+      "document": "14_SEBI_RA-Regulations_as-of-2026-10-10.pdf",
+      "page": 9
+    },
+    {
+      "document": "14_SEBI_RA-Regulations_as-of-2026-10-10.pdf",
+      "page": 10
+    },
+    {
+      "document": "14_SEBI_RA-Regulations_as-of-2026-10-10.pdf",
+      "page": 11
+    },
+    {
+      "document": "14_SEBI_RA-Regulations_as-of-2026-10-10.pdf",
+      "page": 12
+    },
+    {
+      "document": "14_SEBI_RA-Regulations_as-of-2026-10-10.pdf",
+      "page": 13
+    },
+    {
+      "document": "14_SEBI_RA-Regulations_as-of-2026-10-10.pdf",
+      "page": 21
+    },
+    {
+      "document": "14_SEBI_RA-Regulations_as-of-2026-10-10.pdf",
+      "page": 25
+    },
+    {
+      "document": "14_SEBI_RA-Regulations_as-of-2026-10-10.pdf",
+      "page": 28
+    },
+    {
+      "document": "14_SEBI_RA-Regulations_as-of-2026-10-10.pdf",
+      "page": 29
+    },
+    {
+      "document": "14_SEBI_RA-Regulations_as-of-2026-10-10.pdf",
+      "page": 30
+    },
+    {
+      "document": "14_SEBI_RA-Regulations_as-of-2026-10-10.pdf",
+      "page": 32
+    },
+    {
+      "document": "14_SEBI_RA-Regulations_as-of-2026-10-10.pdf",
+      "page": 34
+    },
+    {
+      "document": "14_SEBI_RA-Regulations_as-of-2026-10-10.pdf",
+      "page": 35
+    }
+  ],
+  "uncertain_document_pages": 244
+}

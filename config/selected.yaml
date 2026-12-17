@@ -1,28 +1,25 @@
-generated_at: '2026-12-15T11:24:53+00:00'
+generated_at: '2026-12-15T21:30:00+00:00'
 min_quality: 0.8
-budget_usd: 0.9
+budget_usd: 2.00
 passed: false
-selection_status: best_effort
+selection_status: pending_optimizer
 budget_exhausted: false
-search_cost_usd: 0.06968485
+search_cost_usd: 0.0
 quality_formula: accuracy * (1 - hallucination_rate)
 steps:
   understand: gemini-flash-lite
   draft: gemini-flash-lite
   verify: gemini-flash-lite
 fallbacks:
-  understand:
-  - groq-gpt-oss-20b
-  draft:
-  - groq-gpt-oss-20b
-  verify:
-  - groq-gpt-oss-20b
+  understand: []
+  draft: []
+  verify: []
 metrics:
-  quality: 0.5
-  accuracy: 0.5
+  quality: 0.0
+  accuracy: 0.0
   hallucination_rate: 0.0
-  cost_per_answer_usd: 0.00299075
-  p50_ms: 30196.27
-  p95_ms: 42078.48
-  scenarios_run: 6
+  cost_per_answer_usd: 0.0
+  p50_ms: 0
+  p95_ms: 0
+  scenarios_run: 0
   failure_reason: null
