@@ -135,6 +135,7 @@ def _normalize_model_entries(
         models[name] = {
             "provider": "anthropic" if api == "anthropic" else "openai_compatible",
             "base_url": entry.get("base_url"),
+            "base_url_env": entry.get("base_url_env"),
             "api_key_env": entry.get("api_key_env"),
             "model": entry.get("model"),
             "input_cost_per_million_usd": prices.get("input"),
@@ -240,6 +241,13 @@ def load_config(path: Path) -> GatewayConfig:
             )
 
         base_url = value.get("base_url")
+        base_url_env = value.get("base_url_env")
+        if base_url_env is not None:
+            if not isinstance(base_url_env, str) or not base_url_env.strip():
+                raise ConfigurationError(f"{name}.base_url_env must be a non-empty string")
+            configured_base_url = os.environ.get(base_url_env, "").strip()
+            if configured_base_url:
+                base_url = configured_base_url
         model_id = value.get("model")
         if not isinstance(base_url, str) or not base_url.startswith(("http://", "https://")):
             raise ConfigurationError(f"Model {name} requires an HTTP(S) base_url")

@@ -1,0 +1,42 @@
+{
+  "plan": [],
+  "not_allowed": [
+    {
+      "what": "Using a shared broker API key to place retail users' orders",
+      "alternative": "Provide access only through a unique vendor client specific API key and static IP whitelisted by the broker",
+      "citations": [
+        {
+          "document": "11_NSE_2026-04-30_Trading-Software-Circular.pdf",
+          "page": 46,
+          "quote": "Trading Member shall not permit open APIs and allow access only through a unique vendor client specific API key and static IP whitelisted by the broker to ensure identification and traceability of the end user"
+        }
+      ]
+    }
+  ],
+  "open_questions": [
+    {
+      "question": "What specific exchange empanelment or registration requirements apply to a fintech entity before it can provide API-based order placement services to retail users?",
+      "why_unclear": "The supplied sources detail API key and static IP restrictions and broker obligations but do not explicitly detail the process or criteria for a fintech entity to obtain exchange empanelment to operate as an algo provider or vendor."
+    }
+  ],
+  "usage": {
+    "cost_usd": 0.00299864,
+    "input_tokens": 7159,
+    "output_tokens": 527,
+    "latency_ms": 3968,
+    "models": [
+      {
+        "step": "understand",
+        "model": "groq-gpt-oss-20b"
+      },
+      {
+        "step": "draft",
+        "model": "gemini-flash-lite"
+      },
+      {
+        "step": "verify",
+        "model": "gemini-flash-lite"
+      }
+    ]
+  }
+}

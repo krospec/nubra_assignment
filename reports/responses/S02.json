@@ -1,0 +1,46 @@
+{
+  "plan": [
+    {
+      "step": "Register the algo as a fresh algo in case of any change in the logic governing the algo, and maintain a detailed research report.",
+      "why": "SEBI requires that in case of any change in the logic governing the algo, the provider must register such algo as a fresh algo and maintain a detailed research report.",
+      "citations": [
+        {
+          "document": "01_SEBI_2025-02-04_Retail-Algo-Framework.pdf",
+          "page": 5,
+          "quote": "In case of any change in the logic governing the algo, register such algo as a fresh algo and maintain a detailed research"
+        }
+      ]
+    }
+  ],
+  "not_allowed": [],
+  "open_questions": [
+    {
+      "question": "What are the specific empanelment criteria and deployment processes for an algo provider deploying a black box strategy across multiple brokers under the current retail algo framework?",
+      "why_unclear": "The provided excerpts mention that SEBI circulars cover the roles of algo providers along with the criteria and process of empanelment, but do not detail the exact multi-broker deployment mechanics beyond general broker server hosting and registration rules."
+    },
+    {
+      "question": "Maintain a detailed research report for the hidden-logic strategy (Black box Algo) and confirm to the exchanges that such report has been maintained.",
+      "why_unclear": "The quote cuts off mid-sentence after 'maintain', failing to support the full claim and 'why' regarding confirming to the exchanges that the report has been maintained."
+    }
+  ],
+  "usage": {
+    "cost_usd": 0.00661055,
+    "input_tokens": 12944,
+    "output_tokens": 1233,
+    "latency_ms": 15715,
+    "models": [
+      {
+        "step": "understand",
+        "model": "groq-gpt-oss-20b"
+      },
+      {
+        "step": "draft",
+        "model": "gemini-flash-lite"
+      },
+      {
+        "step": "verify",
+        "model": "gemini-flash-lite"
+      }
+    ]
+  }
+}

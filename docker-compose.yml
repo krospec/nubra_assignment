@@ -11,6 +11,7 @@ services:
     environment:
       TOTAL_BUDGET_USD: ${TOTAL_BUDGET_USD:-5.0}
       PER_REQUEST_CAP_USD: ${PER_REQUEST_CAP_USD:-1.0}
+      OLLAMA_BASE_URL: http://host.docker.internal:11434/v1
     volumes:
       - ./config:/app/config
       - ./reports:/app/reports

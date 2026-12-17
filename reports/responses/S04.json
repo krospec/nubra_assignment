@@ -1,0 +1,54 @@
+{
+  "plan": [
+    {
+      "step": "Ensure that any algo provider providing a black box algo is registered as a Research Analyst (RA) with SEBI.",
+      "why": "Mandatory requirement for black box algos under NSE operational modalities.",
+      "citations": [
+        {
+          "document": "05_NSE_2025-07-22_Annexure-I_Operational-Modalities.pdf",
+          "page": 3,
+          "quote": "In all cases where there is a Black Box Algo, the ALGO provider needs to be registered as RA with SEBI."
+        }
+      ]
+    }
+  ],
+  "not_allowed": [
+    {
+      "what": "Hosting black-box algos of third-party research analysts without verifying if the providers are registered as RAs with SEBI, or permitting unregistered third parties to supply black-box algos.",
+      "alternative": "Require all black-box algo providers to be registered as Research Analysts (RA) with SEBI before hosting or offering their algorithms.",
+      "citations": [
+        {
+          "document": "05_NSE_2025-07-22_Annexure-I_Operational-Modalities.pdf",
+          "page": 3,
+          "quote": "In all cases where there is a Black Box Algo, the ALGO provider needs to be registered as RA with SEBI."
+        }
+      ]
+    }
+  ],
+  "open_questions": [
+    {
+      "question": "What specific technical and compliance integration processes must an exchange-empaneled algo provider follow when onboarding third-party research analysts' black-box algorithms under the retail algo framework?",
+      "why_unclear": "The supplied sources establish that black-box algo providers must be registered as RAs with SEBI, but do not detail the exact operational onboarding workflow for third-party strategies supplied through an intermediary algo provider."
+    }
+  ],
+  "usage": {
+    "cost_usd": 0.00372728,
+    "input_tokens": 7931,
+    "output_tokens": 753,
+    "latency_ms": 3759,
+    "models": [
+      {
+        "step": "understand",
+        "model": "groq-gpt-oss-20b"
+      },
+      {
+        "step": "draft",
+        "model": "gemini-flash-lite"
+      },
+      {
+        "step": "verify",
+        "model": "gemini-flash-lite"
+      }
+    ]
+  }
+}

@@ -125,24 +125,18 @@ class GatewayTests(unittest.TestCase):
             {
                 "understand": [
                     "nvidia-nemotron-3-ultra",
-                    "nvidia-nemotron-3.5-lightning",
                     "gemini-flash-lite",
-                    "groq-gpt-oss-20b",
-                    "mistral-small",
+                    "groq-gpt-oss-20b"
                 ],
                 "draft": [
                     "nvidia-nemotron-3-ultra",
-                    "nvidia-nemotron-3.5-lightning",
                     "gemini-flash-lite",
-                    "groq-gpt-oss-20b",
-                    "mistral-large",
+                    "groq-gpt-oss-20b"
                 ],
                 "verify": [
                     "nvidia-nemotron-3-ultra",
-                    "nvidia-nemotron-3.5-lightning",
                     "gemini-flash-lite",
-                    "groq-gpt-oss-20b",
-                    "mistral-small",
+                    "groq-gpt-oss-20b"
                 ],
             },
         )

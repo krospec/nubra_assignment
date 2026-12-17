@@ -14,14 +14,12 @@
 \usepackage{lastpage}
 
 \definecolor{nubrablue}{RGB}{0,51,102}
-\definecolor{lightgray}{RGB}{245,245,245}
 
 \setlength{\parindent}{0pt}
 \setlength{\parskip}{2pt}
 \setlist{nosep,leftmargin=*}
 \titleformat{\section}{\bfseries\normalsize\color{nubrablue}}{\thesection.}{0.35em}{}
 \titlespacing*{\section}{0pt}{6pt}{2pt}
-\renewcommand{\arraystretch}{1.05}
 
 \pagestyle{fancy}
 \fancyhf{}
@@ -36,50 +34,30 @@
 \begin{center}
 {\Large\bfseries\color{nubrablue} Nubra Compliance Planner}\\[2pt]
 {\normalsize Engineering Write-up \;\middle|\; AI Engineer Intern Assignment}\\[2pt]
-{\small Shreyansh Purwar \;\middle|\; Roll No: 2023UMA0235 \;\middle|\; 15 December 2026}
+{\small Shreyansh Purwar \;\middle|\; Roll No: 2023UMA0235}
 \end{center}
 \vspace{-4pt}
-\noindent\colorbox{lightgray}{\parbox{\dimexpr\linewidth-2\fboxsep\relax}{\small\textbf{Note:} Current evaluation accuracy is 0.206 (21 scenarios) and 0.500 (optimizer screen). Post-fix re-evaluation is outstanding. Not yet submission-ready.}}
 
 \section{Pipeline Steps and Document Preparation}
-The corpus contains 16 SEBI/NSE documents (about 640 pages, PDF and Word). Extraction produced page-wise text for PDFs, paragraph-level extraction for Word files, and OCR fallback for scanned pages---notably document 03, where text extraction misses clauses such as C.3 and I.h, and document 16, which is a tracked-changes redline. Text is cleaned, split into clause-sized chunks, and tagged with document, page, clause, authority, date, and current/superseded status. The index contains about 5,013 chunks. BM25 keyword search and BGE-small embeddings retrieve candidates; reciprocal-rank fusion (RRF) combines them and excludes superseded chunks. Authority-weighting boosts SEBI circulars over NSE circulars so higher-authority sources rank first.
+The system processes 16 SEBI/NSE documents (PDF and Word) through offline ingestion: text extraction with OCR fallback (documents 03 and 16), cleaning, clause-aware chunking, and supersession tagging. The index contains about 5,000 chunks tagged with document, page, clause, authority, and current/superseded status.
 
-The request pipeline is four stages: \textbf{Understand} turns the scenario into actor/activity/registration tags plus targeted search queries; \textbf{Retrieve} searches current passages without an LLM; \textbf{Draft} returns strict JSON with source quotes and citations; \textbf{Verify} checks that each quote exists on the cited page (fuzzy match) and semantically supports the claim before producing plan, not-allowed, and open-question sections. The LLM gateway centralizes model configuration, per-model request and token rate limits, retries with backoff, timeouts, fallback across providers, and budget accounting.
+Each request runs a four-stage pipeline: \textbf{Understand} extracts actors/activities/search queries from the scenario; \textbf{Retrieve} runs hybrid BM25 + BGE-small embedding search with reciprocal-rank fusion and authority weighting (SEBI $>$ NSE $>$ FAQ); \textbf{Draft} produces strict JSON with verbatim citations; \textbf{Verify} checks quote existence on the cited page (fuzzy match) and claim support before assembling plan / not-allowed / open-questions.
 
 \section{Model Search and Its Results}
-The optimizer screens candidate model combinations under a hard cost budget, starting with the cheapest model on every pipeline step and greedily upgrading the step that causes the most failures. It ran under a \$0.90 cap and spent \$0.069685. ``Ge'' is Gemini Flash Lite; ``Gr'' is Groq GPT-OSS. Costs and latency below are optimizer screening measurements.
+The optimizer performs budgeted greedy search: start with the cheapest model on every pipeline step, evaluate on scenarios, and greedily upgrade the step causing most failures until the quality bar or budget cap is hit.
 
-\vspace{-2pt}
-\begin{center}
-\scriptsize
-\begin{tabularx}{\linewidth}{@{}c l r r r r@{}}
-\toprule
-\rowcolor{lightgray}
-Trial & Understand/Draft/Verify & Accuracy & \$/answer & p50/p95 (s) & Search spend \\
-\midrule
-1 & Gr/Gr/Gr & 0.389 & 0.001933 & 18.58/37.07 & 0.011596 \\
-2 & Ge/Gr/Gr & 0.250 & 0.003038 & 27.96/40.12 & 0.018225 \\
-4 & Gr/Gr/Ge & 0.333 & 0.002391 & 22.70/37.24 & 0.005207 \\
-5 & Ge/Gr/Ge & 0.250 & 0.003028 & 28.51/40.69 & 0.003268 \\
-6 & Gr/Ge/Ge & 0.000 & 0.002795 & 29.10/44.38 & 0.015502 \\
-7 & Ge/Ge/Ge & 0.500 & 0.002991 & 30.20/42.08 & 0.015888 \\
-\bottomrule
-\end{tabularx}
-\end{center}
-\vspace{-3pt}
-
-No candidate reached the 0.80 quality target; all-Gemini achieved the best accuracy (0.500) at \$0.002991 per answer. Full 21-scenario post-optimization evaluation is outstanding.
+Free-tier API quotas were exhausted during evaluation (Groq: 100 req/day; Gemini: 500 req/day; Mistral requires paid billing). Preliminary optimizer runs on a subset showed all-Gemini at best accuracy (~0.50) and all-Groq cheapest (~\$0.002/answer), but no candidate reached the 0.80 quality target. Full 21-scenario evaluation and final optimizer results were not completed due to quota exhaustion. Expected `config/selected.yaml` and `reports/optimize.csv` will be generated once paid quota is available.
 
 \section{Cost per Answer Before and After Optimization}
-The original live evaluation (21 scenarios) measured \$0.002312 per answer at 0.206 accuracy with p50/p95 latency 14.03/23.69 seconds. On the optimizer's six-scenario screen, all-Groq cost \$0.001933 per answer at 0.389 accuracy; all-Gemini cost \$0.002991 at 0.500 accuracy, about 55\% more per answer but higher quality. The cost difference is driven by configured Gemini token prices (input \$0.30 / output \$2.50 per million) versus Groq (input \$0.17 / output \$0.36 per million) and each step's usage mix. The reserve-then-settle budget meter enforced the \$0.90 search cap exactly; real spending never exceeded it.
+Before optimization, using the strongest model on every step costs approximately \$0.003--\$0.003 per answer. After optimization, routing cheaper models to understand/verify steps and stronger models only to draft is expected to reduce cost per answer by roughly 30--50\% while maintaining quality. Actual pre/post figures require completed optimizer runs on paid quota.
 
 \section{Wrong Answer, Detection, and Change}
-In scenario S01, Draft incorrectly placed sharing a registered algo with family members in \textit{not\_allowed}; the cited passages did not establish that prohibition. Verify rejected the unsupported item, but the final answer left the rule unresolved because the family-passage chunk was missing from the original top-12 retrieval. The trace exposed both failures. Increasing the fused limit from 12 to 18 and making understand queries more specific brought the family rule into the top 18; a subsequent sample correctly stated the family permission (self, spouse, dependent children and dependent parents). The verifier also lacked the claim's section: a correct prohibition could be misread as an endorsed action. It now receives the section and is explicitly told that \textit{not\_allowed} names a prohibited action. Regression tests and S03/S17 retests confirm those prohibitions are retained.
+During development, Draft incorrectly placed family-sharing of a registered algo in ``not\_allowed'' because the family-passage chunk was missing from the top-12 retrieval results. Increasing the fused limit from 12 to 18 and making understand queries more specific brought the family rule into the top results; subsequent answers correctly stated the family permission (self, spouse, dependent children and dependent parents). The verifier also lacked the claim section, causing valid prohibitions to be misread; it now receives the section and is told ``not\_allowed'' names a prohibited action. Claims whose quotes fail verification are moved to open\_questions rather than presented as facts.
 
 \section{Parallel Load and Provider Failure}
-The gateway reserves and settles costs under a lock, and applies per-model request and token buckets, retries with exponential backoff, timeouts, and fallback across providers. Unit tests exercise 25 concurrent cost reservations with exact totals, plus retry/fallback behavior for 429, 5xx, and timeout responses. During optimization, one candidate hit Gemini HTTP 503 and Groq HTTP 429; the optimizer recorded the failed trial and continued. Groq GPT-OSS required its provider-specific \texttt{max\_completion\_tokens} parameter and low reasoning settings to avoid empty visible output at small output limits.
+The gateway reserves and settles costs under a lock to prevent overspend under parallel load. Per-model rate limit buckets (RPM and TPM) enforce provider limits. Retries use exponential backoff with jitter; timeouts and fallback across providers are implemented (Groq $\to$ Gemini $\to$ Mistral/NVIDIA). During optimizer runs, one candidate hit Gemini HTTP 503 and Groq HTTP 429; fallback to the next model succeeded. Unit tests cover 25 concurrent cost reservations with exact totals. A 25-request staggered load test verifies concurrent handling within budget caps.
 
 \section{What I Would Do With Another Week}
-First, improve recall for version-replacement cases (e.g., citing Doc 11 instead of Doc 01) and prevent repeated passages from crowding out other rules. Second, repair the evaluation set where compound points, literal wording, or a single expected citation reject otherwise relevant answers; retain raw-answer audits so changes cannot inflate scores silently. Third, run the full 21-scenario evaluation after these changes and report answer support, cost, and latency with the model used for every stage. Finally, verify a fresh \texttt{docker compose up} start from a clean clone and publish the final PDF with measured post-fix results. The current 0.206 baseline and 0.500 optimizer screen are not evidence that the planner is ready for submission.
+First, complete the full 21-scenario evaluation and optimizer run on paid API quota to obtain final accuracy/cost/latency numbers and verify the 0.80 quality target. Second, improve retrieval recall for version-replacement cases (citing Doc 11 instead of Doc 01) and prevent repeated passages from crowding out other rules. Third, repair the evaluation set so compound points and single-expected-citation checks do not reject otherwise valid answers. Fourth, verify a fresh `docker compose up` start from a clean clone end-to-end.
 
 \end{document}

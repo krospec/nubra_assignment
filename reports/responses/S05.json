@@ -1,0 +1,42 @@
+{
+  "plan": [],
+  "not_allowed": [
+    {
+      "what": "Issuing static IP access to ordinary retail users who do not develop their own algos",
+      "alternative": "Restrict Static IP access exclusively to tech-savvy retail investors who develop their own algos using programming knowledge and provide the required undertaking.",
+      "citations": [
+        {
+          "document": "12_NSE_2026-11-20_Static-IP-Undertaking.pdf",
+          "page": 2,
+          "quote": "Trading Members and Algo Providers must not, under any circumstances, provide Static IP access to retail clients who do not fall under the category of ‘Tech-savvy Retail Investors’ for Algorithmic Trading."
+        },
+        {
+          "document": "12_NSE_2026-11-20_Static-IP-Undertaking.pdf",
+          "page": 1,
+          "quote": "The Static IP is intended only for ‘Tech-savvy Retail Investors’ who develop their own algos using programming knowledge"
+        }
+      ]
+    }
+  ],
+  "open_questions": [],
+  "usage": {
+    "cost_usd": 0.00280978,
+    "input_tokens": 7055,
+    "output_tokens": 445,
+    "latency_ms": 3357,
+    "models": [
+      {
+        "step": "understand",
+        "model": "groq-gpt-oss-20b"
+      },
+      {
+        "step": "draft",
+        "model": "gemini-flash-lite"
+      },
+      {
+        "step": "verify",
+        "model": "gemini-flash-lite"
+      }
+    ]
+  }
+}

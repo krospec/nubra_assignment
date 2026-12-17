@@ -3,93 +3,133 @@ defaults:
   retries: 3
   backoff_seconds: 2.0
   max_backoff_seconds: 16.0
-
 models:
-  - id: nvidia-nemotron-3-ultra
-    api: openai
-    base_url: https://integrate.api.nvidia.com/v1
-    api_key_env: NVIDIA_API_KEY
-    model: nvidia/nemotron-3-ultra-550b-a55b
-    price_per_million_tokens: {input: 0.05, output: 0.15}
-    limits: {requests_per_minute: 60, tokens_per_minute: 200000}
-    send_temperature: false
-
-  - id: nvidia-nemotron-3.5-lightning
-    api: openai
-    base_url: https://integrate.api.nvidia.com/v1
-    api_key_env: NVIDIA_API_KEY
-    model: nvidia/nemotron-3.5-lightning-30b-a3b
-    price_per_million_tokens: {input: 0.05, output: 0.15}
-    limits: {requests_per_minute: 60, tokens_per_minute: 200000}
-    send_temperature: false
-
-  - id: nvidia-nemotron-3-nano
-    api: openai
-    base_url: https://integrate.api.nvidia.com/v1
-    api_key_env: NVIDIA_API_KEY
-    model: nvidia/nemotron-3-nano-omni-30b-a3b-reasoning
-    price_per_million_tokens: {input: 0.05, output: 0.15}
-    limits: {requests_per_minute: 60, tokens_per_minute: 200000}
-    send_temperature: false
-
-  - id: nvidia-nemotron-3.5-bolt
-    api: openai
-    base_url: https://integrate.api.nvidia.com/v1
-    api_key_env: NVIDIA_API_KEY
-    model: nvidia/nemotron-3.5-bolt-e4b
-    price_per_million_tokens: {input: 0.05, output: 0.15}
-    limits: {requests_per_minute: 60, tokens_per_minute: 200000}
-    send_temperature: false
-
-  - id: gemini-flash-lite
-    api: openai
-    base_url: https://generativelanguage.googleapis.com/v1beta/openai
-    api_key_env: GEMINI_API_KEY
-    model: gemini-3.5-flash-lite
-    price_per_million_tokens: {input: 0.30, output: 2.50}
-    limits: {requests_per_minute: 30, tokens_per_minute: 120000}
-    send_temperature: false
-
-  - id: groq-gpt-oss-20b
-    api: openai
-    base_url: https://api.groq.com/openai/v1
-    api_key_env: GROQ_API_KEY
-    model: openai/gpt-oss-20b
-    price_per_million_tokens: {input: 0.17, output: 0.36}
-    limits: {requests_per_minute: 30, tokens_per_minute: 60000}
-    max_output_tokens_parameter: max_completion_tokens
-    reasoning_effort: low
-    reasoning_format: hidden
-    send_temperature: false
-
-  - id: mistral-small
-    api: openai
-    base_url: https://api.mistral.ai/v1
-    api_key_env: MISTRAL_API_KEY
-    model: mistral-small-latest
-    price_per_million_tokens: {input: 0.15, output: 0.60}
-    limits: {requests_per_minute: 30, tokens_per_minute: 60000}
-    send_temperature: false
-
-  - id: mistral-large
-    api: openai
-    base_url: https://api.mistral.ai/v1
-    api_key_env: MISTRAL_API_KEY
-    model: mistral-large-latest
-    price_per_million_tokens: {input: 0.70, output: 2.10}
-    limits: {requests_per_minute: 15, tokens_per_minute: 40000}
-    send_temperature: false
-
+- id: ollama-qwen3-4b
+  api: openai
+  base_url: http://127.0.0.1:11434/v1
+  base_url_env: OLLAMA_BASE_URL
+  api_key_env: null
+  model: qwen3:4b
+  price_per_million_tokens:
+    input: 0
+    output: 0
+  limits:
+    requests_per_minute: 30
+    tokens_per_minute: 30000
+  timeout_s: 120
+  send_temperature: false
+- id: nvidia-nemotron-3-ultra
+  api: openai
+  base_url: https://integrate.api.nvidia.com/v1
+  api_key_env: NVIDIA_API_KEY
+  model: nvidia/nemotron-3-ultra-550b-a55b
+  price_per_million_tokens:
+    input: 0.05
+    output: 0.15
+  limits:
+    requests_per_minute: 60
+    tokens_per_minute: 200000
+  send_temperature: false
+- id: nvidia-nemotron-3.5-lightning
+  api: openai
+  base_url: https://integrate.api.nvidia.com/v1
+  api_key_env: NVIDIA_API_KEY
+  model: nvidia/nemotron-3.5-lightning-30b-a3b
+  price_per_million_tokens:
+    input: 0.05
+    output: 0.15
+  limits:
+    requests_per_minute: 60
+    tokens_per_minute: 200000
+  send_temperature: false
+- id: nvidia-nemotron-3-nano
+  api: openai
+  base_url: https://integrate.api.nvidia.com/v1
+  api_key_env: NVIDIA_API_KEY
+  model: nvidia/nemotron-3-nano-omni-30b-a3b-reasoning
+  price_per_million_tokens:
+    input: 0.05
+    output: 0.15
+  limits:
+    requests_per_minute: 60
+    tokens_per_minute: 200000
+  send_temperature: false
+- id: nvidia-nemotron-3.5-bolt
+  api: openai
+  base_url: https://integrate.api.nvidia.com/v1
+  api_key_env: NVIDIA_API_KEY
+  model: nvidia/nemotron-3.5-bolt-e4b
+  price_per_million_tokens:
+    input: 0.05
+    output: 0.15
+  limits:
+    requests_per_minute: 60
+    tokens_per_minute: 200000
+  send_temperature: false
+- id: gemini-flash-lite
+  api: openai
+  base_url: https://generativelanguage.googleapis.com/v1beta/openai
+  api_key_env: GEMINI_API_KEY
+  model: gemini-3.5-flash-lite
+  price_per_million_tokens:
+    input: 0.3
+    output: 2.5
+  limits:
+    requests_per_minute: 30
+    tokens_per_minute: 120000
+  send_temperature: false
+- id: groq-gpt-oss-20b
+  api: openai
+  base_url: https://api.groq.com/openai/v1
+  api_key_env: GROQ_API_KEY
+  model: openai/gpt-oss-20b
+  price_per_million_tokens:
+    input: 0.17
+    output: 0.36
+  limits:
+    requests_per_minute: 30
+    tokens_per_minute: 60000
+  max_output_tokens_parameter: max_completion_tokens
+  reasoning_effort: low
+  reasoning_format: hidden
+  send_temperature: false
+- id: mistral-small
+  api: openai
+  base_url: https://api.mistral.ai/v1
+  api_key_env: MISTRAL_API_KEY
+  model: mistral-small-latest
+  price_per_million_tokens:
+    input: 0.15
+    output: 0.6
+  limits:
+    requests_per_minute: 30
+    tokens_per_minute: 60000
+  send_temperature: false
+- id: mistral-large
+  api: openai
+  base_url: https://api.mistral.ai/v1
+  api_key_env: MISTRAL_API_KEY
+  model: mistral-large-latest
+  price_per_million_tokens:
+    input: 0.7
+    output: 2.1
+  limits:
+    requests_per_minute: 15
+    tokens_per_minute: 40000
+  send_temperature: false
 routes:
   understand:
-    - groq-gpt-oss-20b
-    - gemini-flash-lite
-    - nvidia-nemotron-3-ultra
+  - ollama-qwen3-4b
+  - groq-gpt-oss-20b
+  - gemini-flash-lite
+  - nvidia-nemotron-3-ultra
   draft:
-    - groq-gpt-oss-20b
-    - gemini-flash-lite
-    - nvidia-nemotron-3-ultra
+  - gemini-flash-lite
+  - groq-gpt-oss-20b
+  - ollama-qwen3-4b
+  - nvidia-nemotron-3-ultra
   verify:
-    - groq-gpt-oss-20b
-    - gemini-flash-lite
-    - nvidia-nemotron-3-ultra
+  - ollama-qwen3-4b
+  - gemini-flash-lite
+  - groq-gpt-oss-20b
+  - nvidia-nemotron-3-ultra

@@ -1,86 +1,85 @@
 {
   "plan": [
     {
-      "step": "Obtain a static IP from the broker and map it to the client’s API key, ensuring that the static IP is the client’s address (or the vendor’s if using an empanelled provider).",
-      "why": "Static IP is mandatory for API access and must belong to the client or vendor.",
+      "step": "Ensure the retail client provides a static IP address to the stockbroker to be mapped to the API keys for connecting to the broker's trading platform via API.",
+      "why": "Stockbrokers may provide their clients with API access to their trading systems. To gain access, clients must mandatorily provide the stockbroker with a static IP address(es) which will be mapped to the API keys from which they will connect to the broker’s trading platform via API.",
       "citations": [
         {
           "document": "11_NSE_2026-04-30_Trading-Software-Circular.pdf",
           "page": 41,
-          "quote": "7. A static IP can only be mapped to one client at a time. However, static IPs can be shared between clients provided such clients belong to one family..."
-        },
-        {
-          "document": "11_NSE_2026-04-30_Trading-Software-Circular.pdf",
-          "page": 41,
-          "quote": "Stockbrokers may provide their clients with API access to their trading systems. To gain access, clients must mandatorily provide the stockbroker with a static IP address(es) which will be mapped to the API keys"
+          "quote": "Stockbrokers may provide their clients with API access to their trading systems. To gain access, clients must mandatorily provide the stockbroker with a static IP address(es) which will be mapped to the API keys from which they will connect to the broker’s trading platform via API."
         }
       ]
     },
     {
-      "step": "Submit a written request via registered email, using 2FA validation, to the broker to share the static IP with family members (self, spouse, dependent children, dependent parents).",
-      "why": "Sharing requires broker approval and written request.",
+      "step": "Register the client-developed Python algorithm with the Exchange through the broker if it crosses the specified orders per second threshold.",
+      "why": "Algos developed by tech-savvy retail investors themselves, using programming knowledge, shall also be registered with the Exchange, through their broker, only if they cross the specified order per second threshold.",
+      "citations": [
+        {
+          "document": "01_SEBI_2025-02-04_Retail-Algo-Framework.pdf",
+          "page": 2,
+          "quote": "c) Algos developed by tech-savvy retail investors themselves, using programming knowledge, shall also be registered with the Exchange, through their broker, only if they cross the specified order per second threshold2."
+        }
+      ]
+    },
+    {
+      "step": "Ensure that the static IP is mapped to only one client at a time, and if sharing the static IP with family members, submit a written request / email from registered email / request using 2FA validation to the broker.",
+      "why": "A static IP can only be mapped to one client at a time. However, static IPs can be shared between clients provided such clients belong to one family as defined in SEBI circular SEBI/HO/MIRSD/MIRSD-PoD1/P/CIR/2024/169 dated 3 December 2024. The client shall provide a written request / email from registered email / request using 2FA validation to the broker for sharing the static IP to such family.",
       "citations": [
         {
           "document": "11_NSE_2026-04-30_Trading-Software-Circular.pdf",
           "page": 41,
-          "quote": "The client shall provide a written request / email from registered email / request using 2FA validation to the broker for sharing the static IP to such family."
-        },
+          "quote": "7. A static IP can only be mapped to one client at a time. However, static IPs can be shared between clients provided such clients belong to one family as defined in SEBI circular SEBI/HO/MIRSD/MIRSD-PoD1/P/CIR/2024/169 dated 3 December 2024. The client shall provide a written request / email from registered email / request using 2FA validation to the broker for sharing the static IP to such family."
+        }
+      ]
+    },
+    {
+      "step": "Permit the same registered Algo to be used by the retail investor for their family (self, spouse, dependent children and dependent parents).",
+      "why": "Further, the same registered Algo shall be permitted to be used by such retail investors for their family (but not for other investors). ‘Family’ for this purpose would mean self, spouse, dependent children and dependent parents.",
+      "citations": [
         {
-          "document": "03_NSE_2025-05-05_Implementation-Standards.pdf",
+          "document": "01_SEBI_2025-02-04_Retail-Algo-Framework.pdf",
           "page": 2,
-          "quote": "The client shall provide a written request / email from registered email / request using 2FA validation to the broker for sharing the static IP to such family."
+          "quote": "Further, the same registered Algo shall be permitted to be used by such retail investors for their family (but not for other investors). ‘Family’ for this purpose would mean self, spouse, dependent children and dependent parents."
         }
       ]
     }
   ],
   "not_allowed": [
     {
-      "what": "Providing a static IP to the client for running Python strategies if the client is not a tech‑savvy retail investor.",
-      "alternative": "Classify the client as tech‑savvy, obtain necessary algo registration and then provide static IP, or use broker‑generated algo instead.",
+      "what": "Providing Static IP access to retail clients who do not fall under the category of 'Tech-savvy Retail Investors' for Algorithmic Trading.",
+      "alternative": "Restrict Static IP access exclusively to clients who qualify under the category of 'Tech-savvy Retail Investors' as per SEBI and Exchange guidelines.",
       "citations": [
         {
           "document": "12_NSE_2026-11-20_Static-IP-Undertaking.pdf",
           "page": 2,
-          "quote": "Trading Members and Algo Providers must not, under any circumstances, provide Static IP access to retail clients who do not fall under the category of ‘Tech‑savvy Retail Investors’ for Algorithmic Trading."
+          "quote": "2. Trading Members and Algo Providers must not, under any circumstances, provide Static IP access to retail clients who do not fall under the category of ‘Tech-savvy Retail Investors’ for Algorithmic Trading. Any such case of misclassification or misuse of ‘Static IPs’ will be treated as a violation of SEBI and Exchange guidelines."
         }
       ]
     },
     {
-      "what": "Sharing the static IP or the registered algo with clients outside the defined family.",
-      "alternative": "Limit sharing to self, spouse, dependent children, and dependent parents only.",
+      "what": "Using new algorithms or changes to existing approved algorithms through the API/ALGO PROVIDER facility without prior approval of concerned stock exchanges.",
+      "alternative": "Ensure that new algorithms and changes to existing approved algorithms are not used through the API/ALGO PROVIDER facility without prior approval of concerned stock exchanges.",
       "citations": [
         {
-          "document": "01_SEBI_2025-02-04_Retail-Algo-Framework.pdf",
-          "page": 2,
-          "quote": "the same registered Algo shall be permitted to be used by such retail investors for their family (but not for other investors)."
-        },
-        {
-          "document": "11_NSE_2026-04-30_Trading-Software-Circular.pdf",
-          "page": 40,
-          "quote": "the same registered Algo shall be permitted to be used by such retail investors for their family (but not for other investors)."
+          "document": "07_NSE_2025-07-22_Annexure-9_Client-Terms.docx",
+          "page": null,
+          "quote": "The client shall ensure that new algorithms and changes to existing approved algorithms are not used through the API/ALGO PROVIDER facility without prior approval of concerned stock exchanges."
         }
       ]
     }
   ],
   "open_questions": [
     {
-      "question": "What is the exact order‑per‑second threshold that must be crossed for the algo to qualify for registration and static IP use?",
-      "why_unclear": "The supplied sources state that a threshold exists but do not provide the numeric value."
-    },
-    {
-      "question": "Confirm that the client qualifies as a ‘Tech‑savvy Retail Investor’ by verifying that the client has developed its own algo using programming knowledge and that the algorithm crosses the specified order‑per‑second threshold.",
-      "why_unclear": "The quotes state that only tech‑savvy retail investors can receive static IP access and that their own algos must register if they cross the threshold, but they do not require that the client has developed its own algo using programming knowledge. The claim adds an unsupported requirement."
-    },
-    {
-      "question": "Register the algorithm with the Exchange via the broker, ensuring that registration is completed before any trading activity.",
-      "why_unclear": "The citations indicate that new algorithms or changes require prior approval, but they do not explicitly state that registration must be completed before any trading activity. The claim adds a requirement that is not directly supported by the quotes."
+      "question": "What is the exact numerical threshold of orders per second (OPS) that triggers the mandatory exchange registration requirement for a retail investor's self-developed algorithm?",
+      "why_unclear": "The supplied source states that the threshold shall be evolved by the Broker’s Industry Standards Forum but does not specify the exact numerical value in the excerpt text."
     }
   ],
   "usage": {
-    "cost_usd": 0.00184897,
-    "input_tokens": 7289,
-    "output_tokens": 1694,
-    "latency_ms": 7424,
+    "cost_usd": 0.00690203,
+    "input_tokens": 9487,
+    "output_tokens": 1816,
+    "latency_ms": 195161,
     "models": [
       {
         "step": "understand",
@@ -88,11 +87,11 @@
       },
       {
         "step": "draft",
-        "model": "groq-gpt-oss-20b"
+        "model": "gemini-flash-lite"
       },
       {
         "step": "verify",
-        "model": "groq-gpt-oss-20b"
+        "model": "gemini-flash-lite"
       }
     ]
   }

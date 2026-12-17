@@ -1,0 +1,37 @@
+{
+  "plan": [],
+  "not_allowed": [
+    {
+      "what": "Allowing a friend to use the client's registered retail algo",
+      "alternative": "Restrict the use of the registered algo strictly to the tech-savvy retail investor and their family members (self, spouse, dependent children, and dependent parents).",
+      "citations": [
+        {
+          "document": "01_SEBI_2025-02-04_Retail-Algo-Framework.pdf",
+          "page": 2,
+          "quote": "Further, the same registered Algo shall be permitted to be used by such retail investors for their family (but not for other investors). ‘Family’ for this purpose would mean self, spouse, dependent children and dependent"
+        }
+      ]
+    }
+  ],
+  "open_questions": [],
+  "usage": {
+    "cost_usd": 0.00261305,
+    "input_tokens": 6672,
+    "output_tokens": 389,
+    "latency_ms": 3457,
+    "models": [
+      {
+        "step": "understand",
+        "model": "groq-gpt-oss-20b"
+      },
+      {
+        "step": "draft",
+        "model": "gemini-flash-lite"
+      },
+      {
+        "step": "verify",
+        "model": "gemini-flash-lite"
+      }
+    ]
+  }
+}

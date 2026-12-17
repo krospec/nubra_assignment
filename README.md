@@ -42,15 +42,22 @@ On Windows, extraction detects Tesseract in `C:\Program Files\Tesseract-OCR`
 when it is not on `PATH`. For other install locations or operating systems,
 set `TESSDATA_PREFIX` to the directory containing `eng.traineddata`.
 
-Set the keys for the configured providers in `.env`. The current routes use
-Gemini, Groq, and Mistral. For direct local PowerShell runs, set the keys in
-the current terminal before starting the API:
+Set the keys for the configured cloud providers in `.env`. For direct local
+PowerShell runs, set the keys in the current terminal before starting the API:
 
 ```powershell
 $env:GEMINI_API_KEY = "your-gemini-key"
 $env:GROQ_API_KEY = "your-groq-key"
 $env:MISTRAL_API_KEY = "your-mistral-key"
+$env:NVIDIA_API_KEY = "your-nvidia-key"
 ```
+
+The local route is Ollama `qwen3:4b`, selected for this laptop's 8 GB RAM and
+4 GB RTX 3050 Laptop GPU. To provision it yourself, install Ollama and run
+`ollama pull qwen3:4b`; this project does not download or start it. The default routes use the local model first for understanding and verification,
+and as a draft fallback. If Ollama is unavailable, the configured cloud models
+remain in the fallback routes. Docker Compose points the planner to the host Ollama service;
+direct Windows runs use `http://127.0.0.1:11434/v1`.
 
 Models use the assignment's model-list format. Each entry uses `id`, `api`
 (`openai` or `anthropic`), `base_url`, `api_key_env`, `model`,

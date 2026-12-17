@@ -1,0 +1,59 @@
+{
+  "plan": [
+    {
+      "step": "Comply with the implementation standards and operational modalities for safer participation of retail investors in algorithmic trading issued via SEBI and NSE circulars.",
+      "why": "SEBI and NSE have established a retail algo framework and implementation standards that govern retail algorithmic trading.",
+      "citations": [
+        {
+          "document": "11_NSE_2026-04-30_Trading-Software-Circular.pdf",
+          "page": 40,
+          "quote": "SEBI has issued a circular on “Safer participation of retail investors in Algorithmic trading” to include the use of API access and automation of trades using the same."
+        },
+        {
+          "document": "11_NSE_2026-04-30_Trading-Software-Circular.pdf",
+          "page": 43,
+          "quote": "Exchange vide circular NSE/INVG/67858 dated May 05, 2025 issued “Implementation Standards for safer participation of retail investors in Algorithmic trading”."
+        }
+      ]
+    }
+  ],
+  "not_allowed": [
+    {
+      "what": "Submitting market orders through algorithmic trading for retail investors",
+      "alternative": "Use permitted order types in accordance with applicable retail algo restrictions instead of market orders.",
+      "citations": [
+        {
+          "document": "09_NSE_2025-11-03_Retail-Algo-FAQ.pdf",
+          "page": 3,
+          "quote": "“ Algo orders with order type as Market Order are not permitted ”"
+        }
+      ]
+    }
+  ],
+  "open_questions": [
+    {
+      "question": "Which specific older version or clause of the trading-software circular is the broker relying on, and how does it conflict with the current Retail Algo Framework?",
+      "why_unclear": "The scenario states the broker is relying on an older circular, but the supplied sources do not detail the exact text or provisions of that specific older software circular being incorrectly relied upon."
+    }
+  ],
+  "usage": {
+    "cost_usd": 0.0038639,
+    "input_tokens": 8413,
+    "output_tokens": 684,
+    "latency_ms": 7155,
+    "models": [
+      {
+        "step": "understand",
+        "model": "groq-gpt-oss-20b"
+      },
+      {
+        "step": "draft",
+        "model": "gemini-flash-lite"
+      },
+      {
+        "step": "verify",
+        "model": "gemini-flash-lite"
+      }
+    ]
+  }
+}
