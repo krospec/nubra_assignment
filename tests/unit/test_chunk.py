@@ -79,6 +79,33 @@ class ChunkingTests(unittest.TestCase):
         self.assertEqual(len({chunk["chunk_id"] for chunk in chunks}), 2)
         self.assertEqual([chunk["clause"] for chunk in chunks], ["1", "1"])
 
+    def test_uncertain_page_stays_excluded_when_document_is_current(self) -> None:
+        document = "16_SEBI_2026-06_Trading-Software-and-2FA.pdf"
+        record = {
+            "document": document,
+            "page": 123,
+            "text": "OCR text whose tracked changes could not be resolved.",
+            "extraction": "ocr",
+            "status": "uncertain",
+        }
+        supersession = {
+            "documents": {
+                document: {
+                    "issuer": "SEBI",
+                    "authority": "sebi_circular",
+                    "date": "2026-06",
+                    "status": "current",
+                }
+            },
+            "authority_ranks": {"sebi_circular": 1},
+            "amendments": [],
+        }
+
+        chunks = chunk_record(record, supersession, max_words=350)
+
+        self.assertTrue(chunks)
+        self.assertTrue(all(chunk["status"] == "uncertain" for chunk in chunks))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -18,6 +18,7 @@ CSV_FIELDS = (
     "p50_ms",
     "p95_ms",
     "scenarios_run",
+    "unknown_cost_requests",
     "search_cost_usd",
     "passed",
     "failure_reason",
@@ -36,6 +37,7 @@ class EvaluationMetrics:
     scenarios_run: int
     budget_exhausted: bool = False
     failure: str | None = None
+    unknown_cost_requests: int = 0
 
 
 @dataclass(frozen=True)
@@ -89,8 +91,18 @@ def _validate_metrics(metrics: EvaluationMetrics) -> None:
         raise ValueError("Hallucination rate must be between 0 and 1")
     if any(value < 0 for value in (metrics.cost_per_answer_usd, metrics.p50_ms, metrics.p95_ms)):
         raise ValueError("Cost and latency metrics must not be negative")
-    if metrics.scenarios_run < 0:
-        raise ValueError("scenarios_run must not be negative")
+    if (
+        not isinstance(metrics.scenarios_run, int)
+        or isinstance(metrics.scenarios_run, bool)
+        or metrics.scenarios_run < 0
+    ):
+        raise ValueError("scenarios_run must be a non-negative integer")
+    if (
+        not isinstance(metrics.unknown_cost_requests, int)
+        or isinstance(metrics.unknown_cost_requests, bool)
+        or metrics.unknown_cost_requests < 0
+    ):
+        raise ValueError("unknown_cost_requests must be a non-negative integer")
     if metrics.failure is not None and not isinstance(metrics.failure, str):
         raise ValueError("failure must be a string or None")
 
@@ -105,17 +117,31 @@ def greedy_search(
     screen_size: int = 6,
     blended_prices: Mapping[str, float] | None = None,
     progress: Callable[[str], None] | None = None,
+    on_trial: Callable[[Sequence[Mapping[str, object]]], None] | None = None,
 ) -> SearchOutcome:
-    if not math.isfinite(min_quality) or not 0 <= min_quality <= 1:
+    if (
+        isinstance(min_quality, bool)
+        or not math.isfinite(min_quality)
+        or not 0 <= min_quality <= 1
+    ):
         raise ValueError("min_quality must be between 0 and 1")
     initial_spend = search_spent()
     if not math.isfinite(initial_spend) or initial_spend < 0:
         raise ValueError("Search spend must be finite and non-negative")
     if not scenarios:
         raise ValueError("At least one scenario is required")
-    if screen_size <= 0:
-        raise ValueError("screen_size must be positive")
-    if any(step not in candidates or not candidates[step] for step in REQUIRED_STEPS):
+    if (
+        not isinstance(screen_size, int)
+        or isinstance(screen_size, bool)
+        or screen_size <= 0
+    ):
+        raise ValueError("screen_size must be a positive integer")
+    if any(
+        step not in candidates
+        or isinstance(candidates[step], (str, bytes))
+        or not candidates[step]
+        for step in REQUIRED_STEPS
+    ):
         raise ValueError("Candidates must include understand, draft, and verify models")
 
     ordered_candidates = {
@@ -134,7 +160,7 @@ def greedy_search(
     visited: set[tuple[str, ...]] = set()
     budget_exhausted = False
 
-    def run_combination(combo: dict[str, str]) -> tuple[EvaluationMetrics, bool, EvaluationMetrics]:
+    def run_combination(combo: dict[str, str]) -> tuple[EvaluationMetrics, bool]:
         nonlocal budget_exhausted
         key = tuple(combo[step] for step in REQUIRED_STEPS)
         if key in visited:
@@ -159,20 +185,23 @@ def greedy_search(
             and screen_metrics.scenarios_run == len(screen)
             and screen_metrics.quality >= min_quality
         ):
-            if progress is not None:
-                progress(
-                    f"Trial {trial_number}: screen passed; evaluating all "
-                    f"{len(scenarios)} scenarios"
+            if len(screen) == len(scenarios):
+                passed = True
+            else:
+                if progress is not None:
+                    progress(
+                        f"Trial {trial_number}: screen passed; evaluating all "
+                        f"{len(scenarios)} scenarios"
+                    )
+                final_metrics = evaluator(combo.copy(), scenarios)
+                _validate_metrics(final_metrics)
+                passed = (
+                    not final_metrics.budget_exhausted
+                    and final_metrics.failure is None
+                    and final_metrics.scenarios_run == len(scenarios)
+                    and final_metrics.quality >= min_quality
                 )
-            final_metrics = evaluator(combo.copy(), scenarios)
-            _validate_metrics(final_metrics)
-            passed = (
-                not final_metrics.budget_exhausted
-                and final_metrics.failure is None
-                and final_metrics.scenarios_run == len(scenarios)
-                and final_metrics.quality >= min_quality
-            )
-            budget_exhausted = final_metrics.budget_exhausted
+                budget_exhausted = budget_exhausted or final_metrics.budget_exhausted
 
         after = search_spent()
         if not math.isfinite(after) or after < before:
@@ -186,12 +215,15 @@ def greedy_search(
             "p50_ms": final_metrics.p50_ms,
             "p95_ms": final_metrics.p95_ms,
             "scenarios_run": final_metrics.scenarios_run,
+            "unknown_cost_requests": final_metrics.unknown_cost_requests,
             "search_cost_usd": round(after - before, 8),
             "passed": passed,
             "failure_reason": final_metrics.failure or "",
         }
         trials.append(trial)
         detailed_trials.append((combo.copy(), final_metrics, passed))
+        if on_trial is not None:
+            on_trial(tuple(trials))
         if progress is not None:
             failure_note = (
                 f"; failure={final_metrics.failure}" if final_metrics.failure else ""
@@ -202,10 +234,10 @@ def greedy_search(
                 f"search_spend=${after - initial_spend:.6f}, passed={passed}"
                 f"{failure_note}"
             )
-        return final_metrics, passed, screen_metrics
+        return final_metrics, passed
 
     current = {step: ordered_candidates[step][0] for step in REQUIRED_STEPS}
-    current_metrics, current_passed, current_screen = run_combination(current)
+    current_metrics, current_passed = run_combination(current)
     if current_passed:
         return _outcome(
             current,
@@ -218,17 +250,15 @@ def greedy_search(
 
     selected: tuple[dict[str, str], EvaluationMetrics, bool] | None = None
     while not budget_exhausted:
-        children: list[
-            tuple[dict[str, str], EvaluationMetrics, bool, EvaluationMetrics]
-        ] = []
+        children: list[tuple[dict[str, str], EvaluationMetrics, bool]] = []
         for step in REQUIRED_STEPS:
             current_index = ordered_candidates[step].index(current[step])
             if current_index + 1 >= len(ordered_candidates[step]):
                 continue
             child = current.copy()
             child[step] = ordered_candidates[step][current_index + 1]
-            metrics, passed, screen_metrics = run_combination(child)
-            children.append((child, metrics, passed, screen_metrics))
+            metrics, passed = run_combination(child)
+            children.append((child, metrics, passed))
             if budget_exhausted:
                 break
 
@@ -247,24 +277,16 @@ def greedy_search(
         if not children:
             break
 
-        current = max(
+        best_child = max(
             children,
             key=lambda item: (
-                item[3].quality,
-                -item[3].cost_per_answer_usd,
+                item[1].quality,
+                item[1].failure is None,
+                -item[1].cost_per_answer_usd,
                 -_combination_price(item[0], price_map),
             ),
-        )[0]
-        current_metrics, current_passed, current_screen = next(
-            (
-                (metrics, passed, screen_metrics)
-                for combo, metrics, passed, screen_metrics in children
-                if combo == current
-            )
         )
-        if current_passed:
-            selected = (current, current_metrics, True)
-            break
+        current = best_child[0]
 
     if selected is None:
         passing_trials = [trial for trial in detailed_trials if trial[2]]
@@ -283,6 +305,7 @@ def greedy_search(
                 key=lambda item: (
                     item[1].scenarios_run,
                     item[1].quality,
+                    item[1].failure is None,
                     -item[1].cost_per_answer_usd,
                     -item[1].p95_ms,
                 ),

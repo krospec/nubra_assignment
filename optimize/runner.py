@@ -4,6 +4,10 @@ import csv
 import hashlib
 import json
 import math
+import os
+import sqlite3
+import tempfile
+import threading
 import time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -22,8 +26,8 @@ from llm.gateway import (
     BudgetExceededError,
     Completion,
     CostMeter,
-    GatewayError,
     GatewayConfig,
+    GatewayError,
     LLMGateway,
     ModelConfig,
     load_config,
@@ -31,9 +35,9 @@ from llm.gateway import (
 from llm.pipeline import CompliancePipeline, PipelineError
 from optimize.search import (
     CSV_FIELDS,
-    Evaluator,
     REQUIRED_STEPS,
     EvaluationMetrics,
+    Evaluator,
     SearchOutcome,
     blended_price,
     greedy_search,
@@ -70,22 +74,49 @@ class PipelineBackend(Protocol):
 class CachedLLMGateway(LLMGateway):
     """Reuse exact step responses during optimizer screening and full evaluation."""
 
-    def __init__(self, gateway: GatewayBackend) -> None:
+    def __init__(
+        self,
+        gateway: GatewayBackend,
+        *,
+        cache_path: Path | None = None,
+    ) -> None:
         self._gateway = gateway
         self.config = gateway.config
         self.cost_meter = gateway.cost_meter
         self._response_cache: dict[tuple[object, ...], tuple[Completion, float]] = {}
-        self._replayed_latency_ms = 0.0
+        self._latency_local = threading.local()
+        self._cache_lock = threading.Lock()
+        self._cache_database: sqlite3.Connection | None = None
+        if cache_path is not None:
+            cache_path.parent.mkdir(parents=True, exist_ok=True)
+            self._cache_database = sqlite3.connect(
+                cache_path,
+                check_same_thread=False,
+            )
+            self._cache_database.execute(
+                """
+                CREATE TABLE IF NOT EXISTS responses (
+                    cache_key TEXT PRIMARY KEY,
+                    completion_json TEXT NOT NULL,
+                    latency_ms REAL NOT NULL
+                )
+                """
+            )
+            self._cache_database.commit()
 
     def close(self) -> None:
-        self._gateway.close()
+        try:
+            if self._cache_database is not None:
+                self._cache_database.close()
+        finally:
+            self._gateway.close()
 
     def begin_request(self) -> None:
-        self._replayed_latency_ms = 0.0
+        self._latency_local.replayed_ms = 0.0
 
     @property
     def replayed_latency_ms(self) -> float:
-        return self._replayed_latency_ms
+        return float(getattr(self._latency_local, "replayed_ms", 0.0))
 
     def complete(
         self,
@@ -102,14 +133,46 @@ class CachedLLMGateway(LLMGateway):
             sort_keys=True,
             separators=(",", ":"),
         )
+        route = list(self.config.routes.get(step, []))
+        model_fingerprints = tuple(
+            (
+                model_name,
+                getattr(model, "provider", ""),
+                getattr(model, "base_url", ""),
+                getattr(model, "model", ""),
+                float(getattr(model, "input_cost_per_million_usd", 0.0)),
+                float(getattr(model, "output_cost_per_million_usd", 0.0)),
+                getattr(model, "max_output_tokens_parameter", "max_tokens"),
+                getattr(model, "reasoning_effort", None),
+                getattr(model, "reasoning_format", None),
+                bool(getattr(model, "send_temperature", False)),
+            )
+            for model_name in route
+            for model in (self.config.models.get(model_name),)
+        )
         key = (
             step,
-            tuple(self.config.routes.get(step, [])),
+            model_fingerprints,
             hashlib.sha256(messages_json.encode("utf-8")).hexdigest(),
             max_tokens,
-            temperature,
+            float(temperature),
         )
-        cached = self._response_cache.get(key)
+        key_json = json.dumps(key, sort_keys=True, separators=(",", ":"))
+        with self._cache_lock:
+            cached = self._response_cache.get(key)
+            if cached is None and self._cache_database is not None:
+                row = self._cache_database.execute(
+                    "SELECT completion_json, latency_ms FROM responses WHERE cache_key = ?",
+                    (key_json,),
+                ).fetchone()
+                if row is not None:
+                    try:
+                        completion_data = json.loads(row[0])
+                        completion = Completion(**completion_data)
+                        cached = (completion, float(row[1]))
+                        self._response_cache[key] = cached
+                    except (ValueError, TypeError):
+                        cached = None
         if cached is None:
             started = time.perf_counter()
             result = self._gateway.complete(
@@ -120,13 +183,34 @@ class CachedLLMGateway(LLMGateway):
                 request_cost_meter=request_cost_meter,
             )
             elapsed_ms = (time.perf_counter() - started) * 1000
-            self._response_cache[key] = (result, elapsed_ms)
+            used_fallback = result.model in route[1:]
+            if not used_fallback:
+                with self._cache_lock:
+                    self._response_cache[key] = (result, elapsed_ms)
+                    if self._cache_database is not None:
+                        completion_json = json.dumps(
+                            {
+                                "text": result.text,
+                                "model": result.model,
+                                "input_tokens": result.input_tokens,
+                                "output_tokens": result.output_tokens,
+                                "cost_usd": result.cost_usd,
+                            },
+                            ensure_ascii=False,
+                            separators=(",", ":"),
+                        )
+                        self._cache_database.execute(
+                            "INSERT OR REPLACE INTO responses "
+                            "(cache_key, completion_json, latency_ms) VALUES (?, ?, ?)",
+                            (key_json, completion_json, elapsed_ms),
+                        )
+                        self._cache_database.commit()
             return result
         completion, elapsed_ms = cached
         if request_cost_meter is not None:
             reservation = request_cost_meter.reserve(completion.cost_usd)
             request_cost_meter.settle(reservation, completion.cost_usd)
-        self._replayed_latency_ms += elapsed_ms
+        self._latency_local.replayed_ms = self.replayed_latency_ms + elapsed_ms
         return completion
 
 
@@ -154,6 +238,24 @@ def build_candidates(
     return candidates, prices
 
 
+def _extract_request_cost(
+    error: BaseException,
+    *,
+    gateway: CachedLLMGateway,
+    spend_before: float,
+) -> float | None:
+    request_cost = getattr(error, "request_cost_usd", None)
+    if (
+        not isinstance(request_cost, (int, float))
+        or isinstance(request_cost, bool)
+        or not math.isfinite(request_cost)
+        or request_cost < 0
+    ):
+        delta = gateway.cost_meter.spent_usd - spend_before
+        return delta if math.isfinite(delta) and delta > 0 else None
+    return float(request_cost)
+
+
 def _make_evaluator(
     pipeline: PipelineBackend,
     gateway: CachedLLMGateway,
@@ -174,25 +276,55 @@ def _make_evaluator(
 
         scenario_results: list[dict[str, Any]] = []
         exhausted = False
-        failure: str | None = None
-        attempted = 0
+        failures: list[str] = []
         spend_before = gateway.cost_meter.spent_usd
         for scenario in scenarios:
             scenario_text = scenario.get("scenario")
             scenario_id = scenario.get("id")
             if not isinstance(scenario_text, str) or not isinstance(scenario_id, str):
                 raise ValueError("Evaluation scenarios require string id and scenario fields")
-            attempted += 1
+            request_spend_before = gateway.cost_meter.spent_usd
             gateway.begin_request()
             started = time.perf_counter()
             try:
                 response = pipeline.run(scenario_text, max_cost_usd=budget_usd)
-            except BudgetExceededError:
+            except BudgetExceededError as error:
                 exhausted = True
+                failures.append(f"{scenario_id}: {type(error).__name__}: {error}")
+                latency_ms = (
+                    (time.perf_counter() - started) * 1000
+                    + gateway.replayed_latency_ms
+                )
+                scenario_results.append(
+                    _failed_scenario_result(
+                        scenario,
+                        latency_ms=latency_ms,
+                        cost_usd=_extract_request_cost(
+                            error,
+                            gateway=gateway,
+                            spend_before=request_spend_before,
+                        ),
+                    )
+                )
                 break
             except (GatewayError, PipelineError) as error:
-                failure = f"{scenario_id}: {type(error).__name__}: {error}"
-                break
+                failures.append(f"{scenario_id}: {type(error).__name__}: {error}")
+                latency_ms = (
+                    (time.perf_counter() - started) * 1000
+                    + gateway.replayed_latency_ms
+                )
+                scenario_results.append(
+                    _failed_scenario_result(
+                        scenario,
+                        latency_ms=latency_ms,
+                        cost_usd=_extract_request_cost(
+                            error,
+                            gateway=gateway,
+                            spend_before=request_spend_before,
+                        ),
+                    )
+                )
+                continue
             latency_ms = (
                 (time.perf_counter() - started) * 1000
                 + gateway.replayed_latency_ms
@@ -212,30 +344,59 @@ def _make_evaluator(
                 accuracy=0.0,
                 hallucination_rate=0.0,
                 cost_per_answer_usd=(
-                    (gateway.cost_meter.spent_usd - spend_before) / attempted
-                    if attempted
+                    (gateway.cost_meter.spent_usd - spend_before) / len(scenarios)
+                    if scenarios
                     else 0.0
                 ),
                 p50_ms=0.0,
                 p95_ms=0.0,
                 scenarios_run=0,
                 budget_exhausted=exhausted,
-                failure=failure,
+                failure="; ".join(failures) or None,
             )
         summary = summarize(scenario_results)
         return EvaluationMetrics(
             quality=quality_score(summary["accuracy"], summary["hallucination_rate"]),
             accuracy=summary["accuracy"],
             hallucination_rate=summary["hallucination_rate"],
-            cost_per_answer_usd=summary["average_cost_usd"],
+            cost_per_answer_usd=summary["average_cost_usd"] or 0.0,
             p50_ms=summary["p50_latency_ms"],
             p95_ms=summary["p95_latency_ms"],
             scenarios_run=len(scenario_results),
             budget_exhausted=exhausted,
-            failure=failure,
+            failure="; ".join(failures) or None,
+            unknown_cost_requests=int(summary["unknown_cost_requests"] or 0),
         )
 
     return evaluate
+
+
+def _failed_scenario_result(
+    scenario: Mapping[str, object],
+    *,
+    latency_ms: float,
+    cost_usd: float | None,
+) -> dict[str, Any]:
+    must_include = scenario.get("must_include", [])
+    categories = scenario.get("category", [])
+    return {
+        "scenario_id": scenario.get("id", ""),
+        "category": (
+            ",".join(item for item in categories if isinstance(item, str))
+            if isinstance(categories, list)
+            else ""
+        ),
+        "accuracy": 0.0,
+        "coverage": 0.0,
+        "hallucination_rate": 0.0,
+        "cost_usd": cost_usd,
+        "latency_ms": latency_ms,
+        "claims": 0,
+        "hallucinated_claims": 0,
+        "points_correct": 0,
+        "points_covered": 0,
+        "points_total": len(must_include) if isinstance(must_include, list) else 0,
+    }
 
 
 def optimize_project(
@@ -261,8 +422,12 @@ def optimize_project(
     config = load_config(models_path)
     candidates, prices = build_candidates(config.models, config.routes)
 
-    with LLMGateway(models_path, total_budget_usd=budget_usd) as base_gateway:
-        gateway = CachedLLMGateway(base_gateway)
+    base_gateway = LLMGateway(models_path, total_budget_usd=budget_usd)
+    gateway = CachedLLMGateway(
+        base_gateway,
+        cache_path=report_path.with_name("optimizer_cache.sqlite3"),
+    )
+    try:
         pipeline = CompliancePipeline.from_project(
             gateway,
             index_directory=index_directory,
@@ -284,7 +449,10 @@ def optimize_project(
             screen_size=screen_size,
             blended_prices=prices,
             progress=progress,
+            on_trial=lambda trials: write_report(report_path, trials),
         )
+    finally:
+        gateway.close()
 
     write_report(report_path, outcome.trials)
     write_selected(
@@ -297,12 +465,50 @@ def optimize_project(
     return outcome
 
 
+def _atomic_write_text(path: Path, content: str) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp_path: Path | None = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w",
+            encoding="utf-8",
+            newline="",
+            dir=path.parent,
+            prefix=f".{path.name}.",
+            suffix=".tmp",
+            delete=False,
+        ) as file:
+            tmp_path = Path(file.name)
+            file.write(content)
+        os.replace(tmp_path, path)
+    except BaseException:
+        if tmp_path is not None and tmp_path.exists():
+            tmp_path.unlink(missing_ok=True)
+        raise
+
+
 def write_report(path: Path, trials: Sequence[Mapping[str, object]]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("w", encoding="utf-8", newline="") as file:
-        writer = csv.DictWriter(file, fieldnames=CSV_FIELDS, lineterminator="\n")
-        writer.writeheader()
-        writer.writerows(trials)
+    tmp_path: Path | None = None
+    try:
+        with tempfile.NamedTemporaryFile(
+            mode="w",
+            encoding="utf-8",
+            newline="",
+            dir=path.parent,
+            prefix=f".{path.name}.",
+            suffix=".tmp",
+            delete=False,
+        ) as file:
+            tmp_path = Path(file.name)
+            writer = csv.DictWriter(file, fieldnames=CSV_FIELDS, lineterminator="\n")
+            writer.writeheader()
+            writer.writerows(trials)
+        os.replace(tmp_path, path)
+    except BaseException:
+        if tmp_path is not None and tmp_path.exists():
+            tmp_path.unlink(missing_ok=True)
+        raise
 
 
 def write_selected(
@@ -336,11 +542,11 @@ def write_selected(
             "p50_ms": round(metrics.p50_ms, 2),
             "p95_ms": round(metrics.p95_ms, 2),
             "scenarios_run": metrics.scenarios_run,
+            "unknown_cost_requests": metrics.unknown_cost_requests,
             "failure_reason": metrics.failure,
         },
     }
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(
+    _atomic_write_text(
+        path,
         yaml.safe_dump(selected, sort_keys=False, allow_unicode=True),
-        encoding="utf-8",
     )

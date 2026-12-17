@@ -3,7 +3,7 @@
   "pdf_pages": 596,
   "docx_blocks": 40,
   "ocr_attempted_pages": 12,
-  "ocr_selected_pages": 7,
+  "ocr_selected_pages": 4,
   "ocr_attempted_page_refs": [
     {
       "document": "03_NSE_2025-05-05_Implementation-Standards.pdf",
@@ -70,18 +70,6 @@
     {
       "document": "03_NSE_2025-05-05_Implementation-Standards.pdf",
       "page": 6
-    },
-    {
-      "document": "16_SEBI_2026-06_Trading-Software-and-2FA.pdf",
-      "page": 123
-    },
-    {
-      "document": "16_SEBI_2026-06_Trading-Software-and-2FA.pdf",
-      "page": 147
-    },
-    {
-      "document": "16_SEBI_2026-06_Trading-Software-and-2FA.pdf",
-      "page": 151
     }
   ],
   "low_text_pages": [
@@ -95,7 +83,55 @@
     },
     {
       "document": "16_SEBI_2026-06_Trading-Software-and-2FA.pdf",
+      "page": 6
+    },
+    {
+      "document": "16_SEBI_2026-06_Trading-Software-and-2FA.pdf",
+      "page": 10
+    },
+    {
+      "document": "16_SEBI_2026-06_Trading-Software-and-2FA.pdf",
+      "page": 18
+    },
+    {
+      "document": "16_SEBI_2026-06_Trading-Software-and-2FA.pdf",
+      "page": 19
+    },
+    {
+      "document": "16_SEBI_2026-06_Trading-Software-and-2FA.pdf",
+      "page": 20
+    },
+    {
+      "document": "16_SEBI_2026-06_Trading-Software-and-2FA.pdf",
+      "page": 21
+    },
+    {
+      "document": "16_SEBI_2026-06_Trading-Software-and-2FA.pdf",
+      "page": 97
+    },
+    {
+      "document": "16_SEBI_2026-06_Trading-Software-and-2FA.pdf",
+      "page": 103
+    },
+    {
+      "document": "16_SEBI_2026-06_Trading-Software-and-2FA.pdf",
       "page": 123
+    },
+    {
+      "document": "16_SEBI_2026-06_Trading-Software-and-2FA.pdf",
+      "page": 124
+    },
+    {
+      "document": "16_SEBI_2026-06_Trading-Software-and-2FA.pdf",
+      "page": 125
+    },
+    {
+      "document": "16_SEBI_2026-06_Trading-Software-and-2FA.pdf",
+      "page": 126
+    },
+    {
+      "document": "16_SEBI_2026-06_Trading-Software-and-2FA.pdf",
+      "page": 127
     },
     {
       "document": "16_SEBI_2026-06_Trading-Software-and-2FA.pdf",
@@ -103,7 +139,63 @@
     },
     {
       "document": "16_SEBI_2026-06_Trading-Software-and-2FA.pdf",
+      "page": 151
+    },
+    {
+      "document": "16_SEBI_2026-06_Trading-Software-and-2FA.pdf",
+      "page": 169
+    },
+    {
+      "document": "16_SEBI_2026-06_Trading-Software-and-2FA.pdf",
+      "page": 170
+    },
+    {
+      "document": "16_SEBI_2026-06_Trading-Software-and-2FA.pdf",
+      "page": 171
+    },
+    {
+      "document": "16_SEBI_2026-06_Trading-Software-and-2FA.pdf",
+      "page": 172
+    },
+    {
+      "document": "16_SEBI_2026-06_Trading-Software-and-2FA.pdf",
+      "page": 173
+    },
+    {
+      "document": "16_SEBI_2026-06_Trading-Software-and-2FA.pdf",
+      "page": 174
+    },
+    {
+      "document": "16_SEBI_2026-06_Trading-Software-and-2FA.pdf",
+      "page": 175
+    },
+    {
+      "document": "16_SEBI_2026-06_Trading-Software-and-2FA.pdf",
       "page": 176
+    },
+    {
+      "document": "16_SEBI_2026-06_Trading-Software-and-2FA.pdf",
+      "page": 177
+    },
+    {
+      "document": "16_SEBI_2026-06_Trading-Software-and-2FA.pdf",
+      "page": 178
+    },
+    {
+      "document": "16_SEBI_2026-06_Trading-Software-and-2FA.pdf",
+      "page": 179
+    },
+    {
+      "document": "16_SEBI_2026-06_Trading-Software-and-2FA.pdf",
+      "page": 180
+    },
+    {
+      "document": "16_SEBI_2026-06_Trading-Software-and-2FA.pdf",
+      "page": 181
+    },
+    {
+      "document": "16_SEBI_2026-06_Trading-Software-and-2FA.pdf",
+      "page": 182
     },
     {
       "document": "16_SEBI_2026-06_Trading-Software-and-2FA.pdf",
@@ -111,8 +203,127 @@
     },
     {
       "document": "16_SEBI_2026-06_Trading-Software-and-2FA.pdf",
+      "page": 184
+    },
+    {
+      "document": "16_SEBI_2026-06_Trading-Software-and-2FA.pdf",
+      "page": 185
+    },
+    {
+      "document": "16_SEBI_2026-06_Trading-Software-and-2FA.pdf",
+      "page": 186
+    },
+    {
+      "document": "16_SEBI_2026-06_Trading-Software-and-2FA.pdf",
+      "page": 187
+    },
+    {
+      "document": "16_SEBI_2026-06_Trading-Software-and-2FA.pdf",
+      "page": 188
+    },
+    {
+      "document": "16_SEBI_2026-06_Trading-Software-and-2FA.pdf",
+      "page": 189
+    },
+    {
+      "document": "16_SEBI_2026-06_Trading-Software-and-2FA.pdf",
+      "page": 190
+    },
+    {
+      "document": "16_SEBI_2026-06_Trading-Software-and-2FA.pdf",
+      "page": 191
+    },
+    {
+      "document": "16_SEBI_2026-06_Trading-Software-and-2FA.pdf",
       "page": 192
+    },
+    {
+      "document": "16_SEBI_2026-06_Trading-Software-and-2FA.pdf",
+      "page": 193
+    },
+    {
+      "document": "16_SEBI_2026-06_Trading-Software-and-2FA.pdf",
+      "page": 194
+    },
+    {
+      "document": "16_SEBI_2026-06_Trading-Software-and-2FA.pdf",
+      "page": 200
+    },
+    {
+      "document": "16_SEBI_2026-06_Trading-Software-and-2FA.pdf",
+      "page": 201
+    },
+    {
+      "document": "16_SEBI_2026-06_Trading-Software-and-2FA.pdf",
+      "page": 202
+    },
+    {
+      "document": "16_SEBI_2026-06_Trading-Software-and-2FA.pdf",
+      "page": 203
+    },
+    {
+      "document": "16_SEBI_2026-06_Trading-Software-and-2FA.pdf",
+      "page": 204
+    },
+    {
+      "document": "16_SEBI_2026-06_Trading-Software-and-2FA.pdf",
+      "page": 205
+    },
+    {
+      "document": "16_SEBI_2026-06_Trading-Software-and-2FA.pdf",
+      "page": 206
+    },
+    {
+      "document": "16_SEBI_2026-06_Trading-Software-and-2FA.pdf",
+      "page": 207
+    },
+    {
+      "document": "16_SEBI_2026-06_Trading-Software-and-2FA.pdf",
+      "page": 208
+    },
+    {
+      "document": "16_SEBI_2026-06_Trading-Software-and-2FA.pdf",
+      "page": 209
+    },
+    {
+      "document": "16_SEBI_2026-06_Trading-Software-and-2FA.pdf",
+      "page": 210
+    },
+    {
+      "document": "16_SEBI_2026-06_Trading-Software-and-2FA.pdf",
+      "page": 211
+    },
+    {
+      "document": "16_SEBI_2026-06_Trading-Software-and-2FA.pdf",
+      "page": 212
+    },
+    {
+      "document": "16_SEBI_2026-06_Trading-Software-and-2FA.pdf",
+      "page": 213
+    },
+    {
+      "document": "16_SEBI_2026-06_Trading-Software-and-2FA.pdf",
+      "page": 214
+    },
+    {
+      "document": "16_SEBI_2026-06_Trading-Software-and-2FA.pdf",
+      "page": 215
+    },
+    {
+      "document": "16_SEBI_2026-06_Trading-Software-and-2FA.pdf",
+      "page": 216
+    },
+    {
+      "document": "16_SEBI_2026-06_Trading-Software-and-2FA.pdf",
+      "page": 217
+    },
+    {
+      "document": "16_SEBI_2026-06_Trading-Software-and-2FA.pdf",
+      "page": 218
     }
   ],
-  "uncertain_document_pages": 244
+  "uncertain_document_pages": 0,
+  "tracked_changes_resolved_pages": 244,
+  "tracked_changes_manually_resolved_pages": 6,
+  "tracked_changes_removed_characters": 122542
 }

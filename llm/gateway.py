@@ -1,7 +1,9 @@
 from __future__ import annotations
 
+import logging
 import math
 import os
+import random
 import threading
 import time
 import uuid
@@ -13,9 +15,11 @@ from typing import Any, Callable, Mapping, Sequence
 import httpx
 import yaml
 
+logger = logging.getLogger(__name__)
+
 
 class GatewayError(RuntimeError):
-    pass
+    request_cost_usd: float | None = None
 
 
 class ConfigurationError(GatewayError):
@@ -31,11 +35,20 @@ class ProviderError(GatewayError):
 
 
 class RetryableProviderError(ProviderError):
-    pass
+    def __init__(self, message: str, *, billed_uncertain: bool = True) -> None:
+        super().__init__(message)
+        self.billed_uncertain = billed_uncertain
 
 
 class RateLimitedError(RetryableProviderError):
-    pass
+    def __init__(
+        self,
+        message: str,
+        *,
+        retry_after: float | None = None,
+    ) -> None:
+        super().__init__(message, billed_uncertain=False)
+        self.retry_after = retry_after
 
 
 class UpstreamTimeoutError(RetryableProviderError):
@@ -57,6 +70,7 @@ class ModelConfig:
     max_output_tokens_parameter: str = "max_tokens"
     reasoning_effort: str | None = None
     reasoning_format: str | None = None
+    send_temperature: bool = False
 
 
 @dataclass(frozen=True)
@@ -89,25 +103,97 @@ def _positive_number(value: Any, name: str, *, allow_zero: bool = False) -> floa
     return number
 
 
+def _normalize_model_entries(
+    raw_models: Any,
+    defaults: Mapping[str, Any],
+) -> dict[str, dict[str, Any]]:
+    if isinstance(raw_models, dict):
+        return raw_models
+    if not isinstance(raw_models, list):
+        raise ConfigurationError("Configuration requires a models mapping or list")
+
+    models: dict[str, dict[str, Any]] = {}
+    for index, entry in enumerate(raw_models):
+        if not isinstance(entry, dict):
+            raise ConfigurationError(f"Model entry {index} must be a mapping")
+        name = entry.get("id")
+        if not isinstance(name, str) or not name.strip():
+            raise ConfigurationError(f"Model entry {index} requires a non-empty id")
+        name = name.strip()
+        if name in models:
+            raise ConfigurationError(f"Model id {name} is duplicated")
+
+        api = entry.get("api")
+        if not isinstance(api, str) or api not in {"openai", "anthropic"}:
+            raise ConfigurationError(f"Unsupported api for model {name}: {api}")
+        prices = entry.get("price_per_million_tokens")
+        limits = entry.get("limits")
+        if not isinstance(prices, dict) or not isinstance(limits, dict):
+            raise ConfigurationError(
+                f"Model {name} requires price_per_million_tokens and limits mappings"
+            )
+        models[name] = {
+            "provider": "anthropic" if api == "anthropic" else "openai_compatible",
+            "base_url": entry.get("base_url"),
+            "api_key_env": entry.get("api_key_env"),
+            "model": entry.get("model"),
+            "input_cost_per_million_usd": prices.get("input"),
+            "output_cost_per_million_usd": prices.get("output"),
+            "rpm": limits.get("requests_per_minute"),
+            "tpm": limits.get("tokens_per_minute"),
+            "timeout_seconds": entry.get(
+                "timeout_s",
+                entry.get(
+                    "timeout_seconds",
+                    defaults.get(
+                        "timeout_s",
+                        defaults.get("timeout_seconds", 90),
+                    ),
+                ),
+            ),
+            "max_output_tokens_parameter": entry.get(
+                "max_output_tokens_parameter",
+                "max_tokens",
+            ),
+            "send_temperature": entry.get("send_temperature", False),
+            "reasoning_effort": entry.get("reasoning_effort"),
+            "reasoning_format": entry.get("reasoning_format"),
+        }
+    return models
+
+
 def load_config(path: Path) -> GatewayConfig:
     raw = yaml.safe_load(path.read_text(encoding="utf-8"))
     if not isinstance(raw, dict):
         raise ConfigurationError("Model configuration must be a YAML mapping")
 
     defaults = raw.get("defaults")
-    models_raw = raw.get("models")
+    models_section = raw.get("models")
     routes_raw = raw.get("routes")
-    if not isinstance(defaults, dict) or not isinstance(models_raw, dict):
-        raise ConfigurationError("Configuration requires defaults and models mappings")
-    if not isinstance(routes_raw, dict):
-        raise ConfigurationError("Configuration requires a routes mapping")
+    if "defaults" in raw and not isinstance(defaults, dict):
+        raise ConfigurationError("Configuration defaults must be a mapping")
+    defaults = {
+        "budget_usd": 5.0,
+        "retries": 3,
+        "backoff_seconds": 2.0,
+        "max_backoff_seconds": 16.0,
+        "timeout_seconds": 90,
+        "timeout_s": 90,
+        **(defaults or {}),
+    }
+    models_raw = _normalize_model_entries(models_section, defaults)
+    if not models_raw:
+        raise ConfigurationError("Configuration requires at least one model")
 
     models: dict[str, ModelConfig] = {}
     for name, value in models_raw.items():
         if not isinstance(value, dict):
             raise ConfigurationError(f"Model {name} must be a mapping")
         provider = value.get("provider")
-        if provider not in {"openai_compatible", "anthropic"}:
+        if not isinstance(provider, str) or provider not in {
+            "openai_compatible",
+            "anthropic",
+        }:
             raise ConfigurationError(f"Unsupported provider for model {name}: {provider}")
         api_key_env = value.get("api_key_env")
         if api_key_env is not None and not isinstance(api_key_env, str):
@@ -117,29 +203,33 @@ def load_config(path: Path) -> GatewayConfig:
         max_output_tokens_parameter = value.get(
             "max_output_tokens_parameter", "max_tokens"
         )
-        if max_output_tokens_parameter not in {"max_tokens", "max_completion_tokens"}:
+        if not isinstance(max_output_tokens_parameter, str) or max_output_tokens_parameter not in {
+            "max_tokens",
+            "max_completion_tokens",
+        }:
             raise ConfigurationError(
                 f"{name}.max_output_tokens_parameter must be max_tokens "
                 "or max_completion_tokens"
             )
         reasoning_effort = value.get("reasoning_effort")
-        if reasoning_effort is not None and reasoning_effort not in {
-            "low",
-            "medium",
-            "high",
-        }:
+        if reasoning_effort is not None and (
+            not isinstance(reasoning_effort, str)
+            or reasoning_effort not in {"low", "medium", "high"}
+        ):
             raise ConfigurationError(
                 f"{name}.reasoning_effort must be low, medium, high, or omitted"
             )
         reasoning_format = value.get("reasoning_format")
-        if reasoning_format is not None and reasoning_format not in {
-            "parsed",
-            "raw",
-            "hidden",
-        }:
+        if reasoning_format is not None and (
+            not isinstance(reasoning_format, str)
+            or reasoning_format not in {"parsed", "raw", "hidden"}
+        ):
             raise ConfigurationError(
                 f"{name}.reasoning_format must be parsed, raw, hidden, or omitted"
             )
+        send_temperature = value.get("send_temperature", False)
+        if not isinstance(send_temperature, bool):
+            raise ConfigurationError(f"{name}.send_temperature must be a boolean")
         if provider == "anthropic" and (
             max_output_tokens_parameter != "max_tokens"
             or reasoning_effort is not None
@@ -164,7 +254,11 @@ def load_config(path: Path) -> GatewayConfig:
             rpm=_positive_number(value.get("rpm"), f"{name}.rpm"),
             tpm=_positive_number(value.get("tpm"), f"{name}.tpm"),
             timeout_seconds=_positive_number(
-                value.get("timeout_seconds"), f"{name}.timeout_seconds"
+                value.get(
+                    "timeout_seconds",
+                    defaults.get("timeout_s", defaults["timeout_seconds"]),
+                ),
+                f"{name}.timeout_seconds",
             ),
             input_cost_per_million_usd=_positive_number(
                 value.get("input_cost_per_million_usd"),
@@ -179,13 +273,29 @@ def load_config(path: Path) -> GatewayConfig:
             max_output_tokens_parameter=max_output_tokens_parameter,
             reasoning_effort=reasoning_effort,
             reasoning_format=reasoning_format,
+            send_temperature=send_temperature,
         )
 
+    if routes_raw is None:
+        routes_raw = {}
+    if not isinstance(routes_raw, dict):
+        raise ConfigurationError("Configuration routes must be a mapping")
+
+    default_model_order = sorted(
+        models,
+        key=lambda name: (
+            0.8 * models[name].input_cost_per_million_usd
+            + 0.2 * models[name].output_cost_per_million_usd,
+            name,
+        ),
+    )
     routes: dict[str, list[str]] = {}
+    for step in ("understand", "draft", "verify"):
+        routes_raw.setdefault(step, default_model_order.copy())
     for step, value in routes_raw.items():
         if not isinstance(value, list) or not value:
             raise ConfigurationError(f"Route {step} must contain at least one model")
-        if any(model_name not in models for model_name in value):
+        if any(not isinstance(model_name, str) or model_name not in models for model_name in value):
             raise ConfigurationError(f"Route {step} references an unknown model")
         routes[step] = value
 
@@ -217,12 +327,20 @@ def apply_selected_routes(config: GatewayConfig, path: Path) -> None:
         raise ConfigurationError("Selected model configuration is invalid YAML") from error
     if not isinstance(selected, dict):
         raise ConfigurationError("Selected model configuration must be a YAML mapping")
+    if selected.get("selection_status") != "passed" or selected.get("passed") is not True:
+        logger.warning(
+            "Ignoring selected model routes that have not passed full evaluation"
+        )
+        return
     steps = selected.get("steps")
     fallbacks = selected.get("fallbacks")
     if not isinstance(steps, dict) or not isinstance(fallbacks, dict):
         raise ConfigurationError("Selected model configuration requires steps and fallbacks")
     if set(steps) != set(config.routes) or set(fallbacks) != set(config.routes):
-        raise ConfigurationError("Selected model configuration must cover every model route")
+        logger.warning(
+            "Ignoring stale selected model routes whose step set differs from models.yaml"
+        )
+        return
 
     updated_routes: dict[str, list[str]] = {}
     for step, configured_route in config.routes.items():
@@ -233,12 +351,24 @@ def apply_selected_routes(config: GatewayConfig, path: Path) -> None:
         if any(not isinstance(model, str) for model in fallback_models):
             raise ConfigurationError(f"Selected model fallbacks for {step} must be strings")
         requested = [primary, *fallback_models]
+        missing_models = [model for model in requested if model not in config.models]
+        if missing_models:
+            logger.warning(
+                "Ignoring stale selected model routes for %s; models are no longer "
+                "configured: %s",
+                step,
+                ", ".join(missing_models),
+            )
+            return
         if len(set(requested)) != len(requested):
             raise ConfigurationError(f"Selected model route {step} contains duplicates")
         if any(model not in configured_route for model in requested):
-            raise ConfigurationError(
-                f"Selected model route {step} references a model not configured in models.yaml"
+            logger.warning(
+                "Ignoring stale selected model routes for %s; a model is outside its "
+                "configured route",
+                step,
             )
+            return
         updated_routes[step] = [
             *requested,
             *(model for model in configured_route if model not in requested),
@@ -286,6 +416,18 @@ class TokenBucket:
                     return
                 wait_seconds = (amount - self._tokens) / self.refill_per_second
             self._sleep(wait_seconds)
+
+    def refund(self, amount: float) -> None:
+        if amount < 0:
+            raise ValueError("Refund amount must not be negative")
+        with self._lock:
+            now = self._clock()
+            elapsed = max(0.0, now - self._updated_at)
+            self._tokens = min(
+                self.capacity,
+                self._tokens + elapsed * self.refill_per_second + amount,
+            )
+            self._updated_at = now
 
 
 class ModelRateLimiter:
@@ -341,6 +483,15 @@ class CostMeter:
             self._reservations[reservation_id] = amount
             return reservation_id
 
+    def ensure_can_afford(self, amount_usd: float) -> None:
+        if not math.isfinite(amount_usd) or amount_usd < 0:
+            raise ValueError("Reservation estimate must be finite and non-negative")
+        amount = Decimal(str(amount_usd))
+        with self._lock:
+            total_reserved = sum(self._reservations.values(), Decimal("0"))
+            if self._spent_usd + total_reserved + amount > self.budget_usd:
+                raise BudgetExceededError("Request would exceed the configured LLM budget")
+
     def settle(self, reservation_id: str, actual_cost_usd: float) -> None:
         if not math.isfinite(actual_cost_usd) or actual_cost_usd < 0:
             raise ValueError("Actual cost must be a finite non-negative amount")
@@ -377,7 +528,10 @@ class LLMGateway:
             self.config.budget_usd if total_budget_usd is None else total_budget_usd
         )
         self._sleep = sleep
-        self._client = httpx.Client(transport=transport)
+        self._client = httpx.Client(
+            transport=transport,
+            limits=httpx.Limits(max_connections=50, max_keepalive_connections=25),
+        )
         self._limiters = {
             name: ModelRateLimiter(
                 model.rpm, model.tpm, clock=clock, sleep=sleep
@@ -396,7 +550,6 @@ class LLMGateway:
 
     @staticmethod
     def _estimated_tokens(messages: Sequence[Mapping[str, str]], max_tokens: int) -> int:
-        # UTF-8 bytes conservatively bound normal byte-fallback tokenizers.
         prompt_ceiling = sum(
             len(str(message.get("content", "")).encode("utf-8")) + 16
             for message in messages
@@ -404,11 +557,26 @@ class LLMGateway:
         return prompt_ceiling + max_tokens
 
     @staticmethod
+    def _estimated_tpm_tokens(messages: Sequence[Mapping[str, str]], max_tokens: int) -> int:
+        prompt_estimate = sum(
+            math.ceil(len(str(message.get("content", ""))) / 2.8) + 16
+            for message in messages
+        )
+        return prompt_estimate + max_tokens
+
+    @staticmethod
     def _cost(model: ModelConfig, input_tokens: int, output_tokens: int) -> float:
         return (
             input_tokens * model.input_cost_per_million_usd
             + output_tokens * model.output_cost_per_million_usd
         ) / 1_000_000.0
+
+    def _has_usable_fallback(self, remaining_models: Sequence[str]) -> bool:
+        for candidate_name in remaining_models:
+            candidate = self.config.models[candidate_name]
+            if not candidate.api_key_env or os.environ.get(candidate.api_key_env, "").strip():
+                return True
+        return False
 
     def complete(
         self,
@@ -432,49 +600,108 @@ class LLMGateway:
         model_names = self.config.routes.get(step)
         if not model_names:
             raise ConfigurationError(f"No model route configured for step {step}")
-        estimated_tokens = self._estimated_tokens(messages, max_tokens)
-        errors: list[RetryableProviderError] = []
+        budget_estimated_tokens = self._estimated_tokens(messages, max_tokens)
+        tpm_estimated_tokens = self._estimated_tpm_tokens(messages, max_tokens)
+        errors: list[GatewayError] = []
         missing_key_envs: list[str] = []
-        for model_name in model_names:
+        for model_index, model_name in enumerate(model_names):
             model = self.config.models[model_name]
-            if model.api_key_env and not os.environ.get(model.api_key_env):
+            if model.api_key_env and not os.environ.get(model.api_key_env, "").strip():
                 missing_key_envs.append(model.api_key_env)
+                continue
+            limiter = self._limiters[model_name]
+            if tpm_estimated_tokens > limiter.tokens.capacity:
+                errors.append(
+                    RateLimitedError(f"{model_name} TPM capacity is too small")
+                )
                 continue
             reservation_cost = self._cost(
                 model,
-                estimated_tokens - max_tokens,
+                budget_estimated_tokens - max_tokens,
                 max_tokens,
             )
             meters = [self.cost_meter]
             if request_cost_meter is not None and request_cost_meter is not self.cost_meter:
                 meters.append(request_cost_meter)
+            has_fallback = self._has_usable_fallback(model_names[model_index + 1 :])
             for attempt in range(self.config.retries + 1):
                 reservations: list[tuple[CostMeter, str]] = []
+                tokens_acquired = False
+                request_sent = False
                 try:
                     for meter in meters:
+                        meter.ensure_can_afford(reservation_cost)
+                    try:
+                        limiter.acquire(tpm_estimated_tokens)
+                        tokens_acquired = True
+                    except ValueError as error:
+                        raise RateLimitedError(
+                            f"{model_name} rate-limit bucket cannot admit this request"
+                        ) from error
+                    for meter in meters:
                         reservations.append((meter, meter.reserve(reservation_cost)))
-                    self._limiters[model_name].acquire(estimated_tokens)
+                    request_sent = True
                     result = self._request(
                         model,
                         messages,
                         max_tokens=max_tokens,
                         temperature=temperature,
                     )
-                except RetryableProviderError as error:
+                except RateLimitedError as error:
                     for meter, reservation_id in reversed(reservations):
                         meter.cancel(reservation_id)
+                    if tokens_acquired:
+                        limiter.tokens.refund(tpm_estimated_tokens)
                     errors.append(error)
+                    if attempt >= self.config.retries:
+                        break
+                    if has_fallback:
+                        if error.retry_after is not None and error.retry_after <= 5 and attempt == 0:
+                            self._sleep(error.retry_after + random.uniform(0.05, 0.25))
+                        else:
+                            break
+                    else:
+                        if error.retry_after is not None:
+                            delay = min(error.retry_after, self.config.max_backoff_seconds) + random.uniform(0.05, 0.25)
+                        else:
+                            delay = min(
+                                self.config.backoff_seconds * (2**attempt),
+                                self.config.max_backoff_seconds,
+                            ) * random.uniform(0.75, 1.25)
+                        self._sleep(delay)
+                except RetryableProviderError as error:
+                    for meter, reservation_id in reversed(reservations):
+                        if error.billed_uncertain:
+                            meter.settle(reservation_id, reservation_cost)
+                        else:
+                            meter.cancel(reservation_id)
+                    if tokens_acquired and not error.billed_uncertain:
+                        limiter.tokens.refund(tpm_estimated_tokens)
+                    errors.append(error)
+                    if isinstance(error, UpstreamTimeoutError):
+                        break
                     if attempt < self.config.retries:
                         delay = min(
                             self.config.backoff_seconds * (2**attempt),
                             self.config.max_backoff_seconds,
-                        )
+                        ) * random.uniform(0.75, 1.25)
                         self._sleep(delay)
+                except ProviderError as error:
+                    # Usage is unavailable; retain the full reservation as a conservative estimate.
+                    for meter, reservation_id in reversed(reservations):
+                        meter.settle(reservation_id, reservation_cost)
+                    errors.append(error)
+                    break
                 except (GatewayError, ValueError, TypeError, httpx.HTTPError):
                     for meter, reservation_id in reversed(reservations):
                         meter.cancel(reservation_id)
+                    if tokens_acquired and not request_sent:
+                        limiter.tokens.refund(tpm_estimated_tokens)
+                        limiter.requests.refund(1)
                     raise
                 else:
+                    actual_tokens = result["input_tokens"] + result["output_tokens"]
+                    limiter.tokens.refund(max(0, tpm_estimated_tokens - actual_tokens))
                     actual_cost = self._cost(
                         model, result["input_tokens"], result["output_tokens"]
                     )
@@ -517,7 +744,7 @@ class LLMGateway:
     ) -> dict[str, Any]:
         headers = {"content-type": "application/json"}
         if model.api_key_env:
-            api_key = os.environ.get(model.api_key_env)
+            api_key = os.environ.get(model.api_key_env, "").strip()
             if not api_key:
                 raise ConfigurationError(
                     f"Environment variable {model.api_key_env} is required for {model.name}"
@@ -533,8 +760,9 @@ class LLMGateway:
             payload: dict[str, Any] = {
                 "model": model.model,
                 "messages": list(messages),
-                "temperature": temperature,
             }
+            if model.send_temperature:
+                payload["temperature"] = temperature
             payload[model.max_output_tokens_parameter] = max_tokens
             if model.reasoning_effort is not None:
                 payload["reasoning_effort"] = model.reasoning_effort
@@ -553,8 +781,9 @@ class LLMGateway:
                     if message["role"] != "system"
                 ],
                 "max_tokens": max_tokens,
-                "temperature": temperature,
             }
+            if model.send_temperature:
+                payload["temperature"] = temperature
             if system:
                 payload["system"] = system
 
@@ -566,18 +795,43 @@ class LLMGateway:
                 timeout=model.timeout_seconds,
             )
         except httpx.TimeoutException as error:
-            raise UpstreamTimeoutError(f"{model.name} request timed out") from error
+            raise UpstreamTimeoutError(
+                f"{model.name} request timed out",
+                billed_uncertain=not isinstance(error, httpx.ConnectTimeout),
+            ) from error
+        except httpx.ConnectError as error:
+            raise RetryableProviderError(
+                f"{model.name} connection failed",
+                billed_uncertain=False,
+            ) from error
         except httpx.TransportError as error:
             raise RetryableProviderError(f"{model.name} transport failed") from error
 
         if response.status_code == 429:
-            raise RateLimitedError(f"{model.name} returned HTTP {response.status_code}")
+            retry_after: float | None = None
+            header = response.headers.get("retry-after")
+            if header is not None:
+                try:
+                    parsed_retry_after = float(header)
+                except ValueError:
+                    parsed_retry_after = -1.0
+                if math.isfinite(parsed_retry_after) and parsed_retry_after >= 0:
+                    retry_after = parsed_retry_after
+            raise RateLimitedError(
+                f"{model.name} returned HTTP {response.status_code}",
+                retry_after=retry_after,
+            )
         if response.status_code >= 500:
             raise RetryableProviderError(
-                f"{model.name} returned HTTP {response.status_code}"
+                f"{model.name} returned HTTP {response.status_code}",
+                billed_uncertain=response.status_code not in {502, 503},
             )
         if response.is_error:
-            raise ProviderError(f"{model.name} returned HTTP {response.status_code}")
+            snippet = " ".join(response.text.split())[:200]
+            suffix = f": {snippet}" if snippet else ""
+            raise ProviderError(
+                f"{model.name} returned HTTP {response.status_code}{suffix}"
+            )
         try:
             body = response.json()
         except ValueError as error:

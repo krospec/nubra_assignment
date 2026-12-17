@@ -69,6 +69,7 @@ class OptimizerTests(unittest.TestCase):
         scenarios = [{"id": f"S{index}"} for index in range(20)]
         calls: list[tuple[dict[str, str], int]] = []
         progress_messages: list[str] = []
+        persisted_trial_counts: list[int] = []
         spent = 0.0
 
         def evaluate(
@@ -104,12 +105,14 @@ class OptimizerTests(unittest.TestCase):
             search_spent=lambda: spent,
             blended_prices={"u0": 0, "u1": 1, "d0": 0, "d1": 2, "v0": 0, "v1": 1},
             progress=progress_messages.append,
+            on_trial=lambda trials: persisted_trial_counts.append(len(trials)),
         )
 
         self.assertTrue(outcome.passed)
         self.assertEqual(outcome.selected_models["draft"], "d1")
         self.assertEqual([size for _, size in calls], [6, 6, 6, 20, 6])
         self.assertEqual(len(outcome.trials), 4)
+        self.assertEqual(persisted_trial_counts, [1, 2, 3, 4])
         self.assertEqual(sum(bool(trial["passed"]) for trial in outcome.trials), 1)
         self.assertEqual(
             sum("screening" in message for message in progress_messages),
@@ -192,7 +195,7 @@ class OptimizerTests(unittest.TestCase):
 
         self.assertTrue(outcome.passed)
         self.assertEqual(outcome.selected_models["draft"], "good")
-        self.assertEqual(calls, [6, 6, 6])
+        self.assertEqual(calls, [6, 6])
         self.assertIn("invalid draft JSON", outcome.trials[0]["failure_reason"])
 
     def test_evaluator_turns_pipeline_errors_into_failed_trial_metrics(self) -> None:
@@ -226,17 +229,21 @@ class OptimizerTests(unittest.TestCase):
                 raise AssertionError("The fake pipeline should fail before an LLM call")
 
         class FailingPipeline:
+            scenarios: list[str] = []
+
             def run(
                 self,
                 scenario: str,
                 *,
                 max_cost_usd: float | None = None,
             ) -> dict[str, object]:
+                self.scenarios.append(scenario)
                 raise PipelineOutputError("draft output remained invalid after JSON repair")
 
+        failing_pipeline = FailingPipeline()
         gateway = CachedLLMGateway(FakeBackend())
         evaluator = _make_evaluator(
-            FailingPipeline(),
+            failing_pipeline,
             gateway,
             pages=[],
             candidates={
@@ -249,12 +256,21 @@ class OptimizerTests(unittest.TestCase):
 
         metrics = evaluator(
             {"understand": "u0", "draft": "d0", "verify": "v0"},
-            [{"id": "S01", "scenario": "A scenario that is long enough."}],
+            [
+                {"id": "S01", "scenario": "First scenario is long enough."},
+                {"id": "S02", "scenario": "Second scenario is long enough."},
+            ],
         )
 
         self.assertFalse(metrics.budget_exhausted)
-        self.assertEqual(metrics.scenarios_run, 0)
+        self.assertEqual(metrics.scenarios_run, 2)
+        self.assertEqual(failing_pipeline.scenarios, [
+            "First scenario is long enough.",
+            "Second scenario is long enough.",
+        ])
         self.assertIn("S01: PipelineOutputError", metrics.failure or "")
+        self.assertIn("S02: PipelineOutputError", metrics.failure or "")
+        self.assertEqual(metrics.unknown_cost_requests, 2)
 
     def test_exact_step_responses_are_cached_and_still_count_toward_request_cap(self) -> None:
         class FakeGateway:
@@ -307,6 +323,63 @@ class OptimizerTests(unittest.TestCase):
         self.assertEqual(first, second)
         self.assertAlmostEqual(request_meter.spent_usd, 0.002)
 
+    def test_exact_responses_persist_across_optimizer_processes(self) -> None:
+        class FakeGateway:
+            def __init__(self) -> None:
+                self.config = GatewayConfig(
+                    models={},
+                    routes={"understand": ["model-a"]},
+                    budget_usd=1,
+                    retries=0,
+                    backoff_seconds=0,
+                    max_backoff_seconds=1,
+                )
+                self.cost_meter = CostMeter(1)
+                self.calls = 0
+
+            def complete(
+                self,
+                step: str,
+                messages: Sequence[Mapping[str, str]],
+                *,
+                max_tokens: int = 1024,
+                temperature: float = 0.0,
+                request_cost_meter: CostMeter | None = None,
+            ) -> Completion:
+                self.calls += 1
+                return Completion("{}", "model-a", 5, 2, 0.001)
+
+            def close(self) -> None:
+                pass
+
+        with tempfile.TemporaryDirectory() as directory:
+            cache_path = Path(directory) / "optimizer-cache.sqlite3"
+            first_backend = FakeGateway()
+            first_gateway = CachedLLMGateway(
+                first_backend,
+                cache_path=cache_path,
+            )
+            expected = first_gateway.complete(
+                "understand",
+                [{"role": "user", "content": "scenario"}],
+            )
+            first_gateway.close()
+
+            second_backend = FakeGateway()
+            second_gateway = CachedLLMGateway(
+                second_backend,
+                cache_path=cache_path,
+            )
+            cached = second_gateway.complete(
+                "understand",
+                [{"role": "user", "content": "scenario"}],
+            )
+            second_gateway.close()
+
+        self.assertEqual(cached, expected)
+        self.assertEqual(first_backend.calls, 1)
+        self.assertEqual(second_backend.calls, 0)
+
     def test_selected_yaml_and_csv_capture_the_outcome(self) -> None:
         metrics = EvaluationMetrics(
             quality=0.85,
@@ -316,6 +389,7 @@ class OptimizerTests(unittest.TestCase):
             p50_ms=100,
             p95_ms=150,
             scenarios_run=20,
+            unknown_cost_requests=0,
         )
         outcome = SearchOutcome(
             selected_models={"understand": "u0", "draft": "d1", "verify": "v0"},
@@ -335,6 +409,7 @@ class OptimizerTests(unittest.TestCase):
                     "p50_ms": 100,
                     "p95_ms": 150,
                     "scenarios_run": 20,
+                    "unknown_cost_requests": 0,
                     "search_cost_usd": 0.5,
                     "passed": True,
                 }
@@ -366,10 +441,11 @@ class OptimizerTests(unittest.TestCase):
         self.assertIn("quality_formula: accuracy * (1 - hallucination_rate)", selected_text)
         self.assertIn(
             "understand,draft,verify,quality,accuracy,hallucination_rate,"
-            "cost_per_answer_usd,p50_ms,p95_ms,scenarios_run,search_cost_usd,passed",
+            "cost_per_answer_usd,p50_ms,p95_ms,scenarios_run,unknown_cost_requests,"
+            "search_cost_usd,passed,failure_reason",
             report_text,
         )
-        self.assertIn("u0,d1,v0,0.85,0.9,0.05,0.02,100,150,20,0.5,True", report_text)
+        self.assertIn("u0,d1,v0,0.85,0.9,0.05,0.02,100,150,20,0,0.5,True,", report_text)
 
 
 if __name__ == "__main__":

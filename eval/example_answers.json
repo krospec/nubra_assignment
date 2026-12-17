@@ -1,0 +1,247 @@
+{
+  "examples": [
+    {
+      "id": "EX01",
+      "scenario": "A stockbroker wants to let its retail clients run their own Python strategies through its trading API. What must it do?",
+      "reference_answer": {
+        "plan": [
+          {
+            "step": "Register each client-developed strategy through the broker if it crosses the specified order-per-second threshold, and obtain exchange permission before providing algo trading for it.",
+            "why": "The framework applies the registration threshold to algos developed by tech-savvy retail investors; the broker must obtain exchange permission for each algo.",
+            "citations": [
+              {
+                "document": "01_SEBI_2025-02-04_Retail-Algo-Framework.pdf",
+                "page": 2,
+                "quote": "shall also be registered with the Exchange, through their broker, only if they cross the specified order per second threshold2."
+              },
+              {
+                "document": "01_SEBI_2025-02-04_Retail-Algo-Framework.pdf",
+                "page": 3,
+                "quote": "The facility of algo trading shall be provided by the broker only after obtaining requisite permission of the stock exchange for each algo."
+              }
+            ]
+          },
+          {
+            "step": "Do not expose an open API; issue a unique vendor-client-specific API key, whitelist the required static IP, and use OAuth plus two-factor authentication.",
+            "why": "The broker must identify and trace the provider and end user, and the circular specifies the permitted API authentication mechanisms.",
+            "citations": [
+              {
+                "document": "01_SEBI_2025-02-04_Retail-Algo-Framework.pdf",
+                "page": 3,
+                "quote": "allow access only through a unique vendor client specific API key and static IP whitelisted by the broker"
+              },
+              {
+                "document": "01_SEBI_2025-02-04_Retail-Algo-Framework.pdf",
+                "page": 3,
+                "quote": "have OAuth (Open Authentication)3 based authentication only"
+              },
+              {
+                "document": "01_SEBI_2025-02-04_Retail-Algo-Framework.pdf",
+                "page": 3,
+                "quote": "authenticate access to API through two factor authentication"
+              }
+            ]
+          },
+          {
+            "step": "Apply the current static-IP eligibility rule to the client: the client must be a tech-savvy retail investor developing their own algo using programming knowledge.",
+            "why": "The later NSE undertaking limits the intended static-IP use to that client category.",
+            "citations": [
+              {
+                "document": "12_NSE_2026-11-20_Static-IP-Undertaking.pdf",
+                "page": 1,
+                "quote": "The Static IP is intended only for ‘Tech-savvy Retail Investors’ who develop their own algos using programming knowledge"
+              }
+            ]
+          },
+          {
+            "step": "Tag algo orders with the unique identifier supplied by the exchange and maintain the broker controls needed to identify and monitor them.",
+            "why": "The framework requires an exchange identifier for auditability and requires brokers to identify algo orders.",
+            "citations": [
+              {
+                "document": "01_SEBI_2025-02-04_Retail-Algo-Framework.pdf",
+                "page": 2,
+                "quote": "All algo orders originating/flowing through Application Programming Interface (API) extended by brokers to algo providers, shall be tagged with a unique identifier provided by Stock Exchange."
+              },
+              {
+                "document": "01_SEBI_2025-02-04_Retail-Algo-Framework.pdf",
+                "page": 3,
+                "quote": "ensure that they have systems and procedures in place to detect/identify and categorize all orders above the specified threshold as algo orders"
+              }
+            ]
+          }
+        ],
+        "not_allowed": [],
+        "open_questions": [
+          {
+            "question": "What exact order-per-second threshold applies?",
+            "why_unclear": "The circular says the threshold is to be evolved by the Brokers' Industry Standards Forum; it does not give the threshold value."
+          }
+        ]
+      }
+    },
+    {
+      "id": "EX02",
+      "scenario": "A research analyst wants to sell a strategy whose logic is hidden from subscribers and that places orders for them automatically, through several brokers. How can this be done compliantly?",
+      "reference_answer": {
+        "plan": [
+          {
+            "step": "For a black-box algo, act as an algo provider, register as a Research Analyst, maintain a detailed research report for that algo, and confirm to the exchanges that the report is maintained.",
+            "why": "The current consolidated trading-software circular specifies the Research Analyst and report requirements for black-box algos.",
+            "citations": [
+              {
+                "document": "11_NSE_2026-04-30_Trading-Software-Circular.pdf",
+                "page": 52,
+                "quote": "For Blackbox Algos"
+              },
+              {
+                "document": "11_NSE_2026-04-30_Trading-Software-Circular.pdf",
+                "page": 52,
+                "quote": "Register as a Research Analyst and maintain a detailed research report for each such algo"
+              },
+              {
+                "document": "11_NSE_2026-04-30_Trading-Software-Circular.pdf",
+                "page": 52,
+                "quote": "confirm to the exchanges that such report has been maintained."
+              }
+            ]
+          },
+          {
+            "step": "Obtain the required exchange empanelment and complete each broker's due diligence before onboarding.",
+            "why": "An API algo provider must be empanelled with the exchanges, and a broker must conduct due diligence before onboarding it.",
+            "citations": [
+              {
+                "document": "01_SEBI_2025-02-04_Retail-Algo-Framework.pdf",
+                "page": 4,
+                "quote": "through API, shall require to be empaneled with Exchanges in a manner as stipulated by Exchanges."
+              },
+              {
+                "document": "01_SEBI_2025-02-04_Retail-Algo-Framework.pdf",
+                "page": 4,
+                "quote": "Before onboarding an empaneled algo provider on its platform, the broker shall also do the necessary due diligence."
+              }
+            ]
+          },
+          {
+            "step": "Run the strategy on each trading member's infrastructure and originate order messages from the broker's server.",
+            "why": "The exchange FAQ states the hosting and order-origination requirements for provider strategies.",
+            "citations": [
+              {
+                "document": "09_NSE_2025-11-03_Retail-Algo-FAQ.pdf",
+                "page": 2,
+                "quote": "all Algos developed by Algo Providers need to be hosted on the Trading Member’s server."
+              },
+              {
+                "document": "09_NSE_2025-11-03_Retail-Algo-FAQ.pdf",
+                "page": 2,
+                "quote": "all the strategies shall be run on the brokers servers. The order messages shall be originated from brokers server."
+              }
+            ]
+          },
+          {
+            "step": "Obtain exchange permission for each algo from the relevant broker and tag its orders with the exchange-provided unique identifier.",
+            "why": "The broker may provide the algo facility only after the exchange gives the required permission for that algo.",
+            "citations": [
+              {
+                "document": "01_SEBI_2025-02-04_Retail-Algo-Framework.pdf",
+                "page": 3,
+                "quote": "The facility of algo trading shall be provided by the broker only after obtaining requisite permission of the stock exchange for each algo."
+              },
+              {
+                "document": "01_SEBI_2025-02-04_Retail-Algo-Framework.pdf",
+                "page": 2,
+                "quote": "All algo orders originating/flowing through Application Programming Interface (API) extended by brokers to algo providers, shall be tagged with a unique identifier provided by Stock Exchange."
+              }
+            ]
+          }
+        ],
+        "not_allowed": [],
+        "open_questions": [
+          {
+            "question": "Does one empanelment and algo approval cover every broker and exchange involved?",
+            "why_unclear": "The documents require exchange empanelment and exchange permission for each algo, but do not say that one provider approval or broker approval automatically covers deployments through several brokers."
+          }
+        ]
+      }
+    },
+    {
+      "id": "EX03",
+      "scenario": "A fintech app with no SEBI registration wants to place orders for its users through a broker's API using one shared API key. Is this possible, and if not, what is the nearest compliant setup?",
+      "reference_answer": {
+        "plan": [
+          {
+            "step": "The fintech does not need SEBI registration merely to act as an algo provider, but it must obtain the applicable exchange empanelment and act as the broker's agent.",
+            "why": "The framework says providers are not regulated by SEBI, requires exchange empanelment, and assigns the provider the broker-agent role.",
+            "citations": [
+              {
+                "document": "01_SEBI_2025-02-04_Retail-Algo-Framework.pdf",
+                "page": 3,
+                "quote": "While algo providers shall not be regulated by SEBI"
+              },
+              {
+                "document": "01_SEBI_2025-02-04_Retail-Algo-Framework.pdf",
+                "page": 4,
+                "quote": "shall require to be empaneled with Exchanges"
+              },
+              {
+                "document": "01_SEBI_2025-02-04_Retail-Algo-Framework.pdf",
+                "page": 2,
+                "quote": "brokers shall be the principal while any algo provider or fintech/vendor (hereinafter referred to as “Algo Provider”) shall act as its agent"
+              }
+            ]
+          },
+          {
+            "step": "Have the broker complete due diligence and obtain exchange permission for each algo before enabling it.",
+            "why": "The broker must conduct due diligence on the empanelled provider and secure exchange permission for each algo.",
+            "citations": [
+              {
+                "document": "01_SEBI_2025-02-04_Retail-Algo-Framework.pdf",
+                "page": 4,
+                "quote": "Before onboarding an empaneled algo provider on its platform, the broker shall also do the necessary due diligence."
+              },
+              {
+                "document": "01_SEBI_2025-02-04_Retail-Algo-Framework.pdf",
+                "page": 3,
+                "quote": "obtaining requisite permission of the stock exchange for each algo."
+              }
+            ]
+          },
+          {
+            "step": "Use a unique vendor-client-specific API key, broker-whitelisted static IP, OAuth authentication, and two-factor authentication instead of one shared key.",
+            "why": "The broker must not permit open API access and must authenticate access using the specified controls.",
+            "citations": [
+              {
+                "document": "01_SEBI_2025-02-04_Retail-Algo-Framework.pdf",
+                "page": 3,
+                "quote": "allow access only through a unique vendor client specific API key and static IP whitelisted by the broker"
+              },
+              {
+                "document": "01_SEBI_2025-02-04_Retail-Algo-Framework.pdf",
+                "page": 3,
+                "quote": "have OAuth (Open Authentication)3 based authentication only"
+              },
+              {
+                "document": "01_SEBI_2025-02-04_Retail-Algo-Framework.pdf",
+                "page": 3,
+                "quote": "authenticate access to API through two factor authentication"
+              }
+            ]
+          }
+        ],
+        "not_allowed": [
+          {
+            "what": "Do not use one shared API key for multiple vendor-client combinations.",
+            "alternative": "Issue the required unique vendor-client-specific API key for each applicable client and use the broker's required authentication and IP controls.",
+            "citations": [
+              {
+                "document": "01_SEBI_2025-02-04_Retail-Algo-Framework.pdf",
+                "page": 3,
+                "quote": "allow access only through a unique vendor client specific API key"
+              }
+            ]
+          }
+        ],
+        "open_questions": []
+      }
+    }
+  ]
+}

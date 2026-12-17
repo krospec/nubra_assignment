@@ -1,6 +1,6 @@
 {
   "records": 636,
-  "removed_headers": 173,
+  "removed_headers": 172,
   "removed_page_numbers": 328,
   "removed_prior_text_blocks": 58,
   "prior_text_pages": [
@@ -141,5 +141,5 @@
       "page": 35
     }
   ],
-  "uncertain_document_pages": 244
+  "uncertain_document_pages": 0
 }

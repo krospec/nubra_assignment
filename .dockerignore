@@ -6,5 +6,4 @@ venv
 .pytest_cache
 client/build
 client/src/*.egg-info
-documents
 reports/*.csv

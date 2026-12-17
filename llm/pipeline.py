@@ -5,18 +5,18 @@ import math
 import re
 import time
 from dataclasses import dataclass
-from difflib import SequenceMatcher
 from pathlib import Path
 from typing import Any, Callable, Mapping, Protocol, Sequence, TypeVar
 
 import yaml
+from rapidfuzz import fuzz
 
 from ingest.search import HybridSearch, reciprocal_rank_fusion
 from llm.gateway import Completion, CostMeter, LLMGateway
 
 
 class PipelineError(RuntimeError):
-    pass
+    request_cost_usd: float | None = None
 
 
 class PipelineOutputError(PipelineError):
@@ -52,10 +52,26 @@ JSONValidator = Callable[[dict[str, Any]], T]
 
 WORD_RE = re.compile(r"\b[\w'-]+\b", re.UNICODE)
 SPACE_RE = re.compile(r"\s+")
+NEGATION_RE = re.compile(r"\b(?:cannot|forbidden|never|no|not|prohibited|without)\b")
+THINK_RE = re.compile(r"<think>.*?</think>", re.DOTALL | re.IGNORECASE)
+FENCED_JSON_RE = re.compile(r"```(?:json)?\s*\n(.*?)\n```", re.DOTALL | re.IGNORECASE)
+PUNCT_TRANSLATION = str.maketrans(
+    {
+        "\u2018": "'",
+        "\u2019": "'",
+        "\u201c": '"',
+        "\u201d": '"',
+        "\u2010": "-",
+        "\u2011": "-",
+        "\u2012": "-",
+        "\u2013": "-",
+        "\u2014": "-",
+    }
+)
 
 
 def _parse_json_response(text: str) -> Any:
-    stripped = text.strip()
+    stripped = THINK_RE.sub("", text).strip()
     lines = stripped.splitlines()
     if (
         len(lines) >= 3
@@ -63,7 +79,13 @@ def _parse_json_response(text: str) -> Any:
         and lines[-1].strip() == "```"
     ):
         stripped = "\n".join(lines[1:-1]).strip()
-    return json.loads(stripped)
+    try:
+        return json.loads(stripped)
+    except json.JSONDecodeError:
+        fenced = FENCED_JSON_RE.search(stripped)
+        if fenced is not None:
+            return json.loads(fenced.group(1).strip())
+        raise
 
 
 def load_settings(path: Path) -> PipelineSettings:
@@ -123,23 +145,28 @@ def load_settings(path: Path) -> PipelineSettings:
     )
 
 
-def quote_exists(quote: str, page_text: str, threshold: float = 0.9) -> bool:
-    normalized_quote = SPACE_RE.sub(" ", quote).casefold().strip()
-    normalized_text = SPACE_RE.sub(" ", page_text).casefold()
-    if not normalized_quote:
+def quote_exists(
+    quote: str,
+    page_text: str,
+    threshold: float = 0.9,
+) -> bool:
+    normalized_quote = (
+        SPACE_RE.sub(" ", quote.translate(PUNCT_TRANSLATION)).casefold().strip()
+    )
+    normalized_text = (
+        SPACE_RE.sub(" ", page_text.translate(PUNCT_TRANSLATION)).casefold().strip()
+    )
+    if not normalized_quote or not normalized_text:
         return False
     if normalized_quote in normalized_text:
         return True
-    if len(normalized_quote) < 12:
+    if len(WORD_RE.findall(normalized_quote)) < 4 or len(normalized_quote) < 20:
         return False
-    matcher = SequenceMatcher(
-        None,
-        normalized_quote,
-        normalized_text,
-        autojunk=False,
-    )
-    matched_characters = sum(block.size for block in matcher.get_matching_blocks())
-    return matched_characters / len(normalized_quote) >= threshold
+    alignment = fuzz.partial_ratio_alignment(normalized_quote, normalized_text)
+    if alignment is None or alignment.score < threshold * 100:
+        return False
+    matched_text = normalized_text[alignment.dest_start : alignment.dest_end]
+    return NEGATION_RE.findall(normalized_quote) == NEGATION_RE.findall(matched_text)
 
 
 class PageCitationVerifier:
@@ -161,6 +188,11 @@ class PageCitationVerifier:
             self.by_document.setdefault(document, []).append(record)
             self.by_locator[(document, page, block)] = record
 
+    @staticmethod
+    def _is_eligible_record(record: Mapping[str, Any]) -> bool:
+        status = record.get("status")
+        return status is None or status == "current"
+
     def locate_quote(
         self,
         document: str,
@@ -169,9 +201,15 @@ class PageCitationVerifier:
         quote: str,
     ) -> tuple[bool, int | None]:
         record = self.by_locator.get((document, page, block))
-        if record is not None and quote_exists(quote, str(record["text"]), self.threshold):
+        if (
+            record is not None
+            and self._is_eligible_record(record)
+            and quote_exists(quote, str(record["text"]), self.threshold)
+        ):
             return True, page
         for candidate in self.by_document.get(document, []):
+            if not self._is_eligible_record(candidate):
+                continue
             candidate_page = candidate.get("page")
             if quote_exists(quote, str(candidate["text"]), self.threshold):
                 return True, candidate_page
@@ -212,14 +250,49 @@ class CompliancePipeline:
         search_config_path: Path,
         settings_path: Path | None = None,
     ) -> CompliancePipeline:
-        # Include uncertain docs (like Doc 16) for search, but they'll be flagged as uncertain
-        searcher = HybridSearch(index_directory, search_config_path, use_reranker=False, include_non_current=True)
+        searcher = HybridSearch(
+            index_directory,
+            search_config_path,
+            use_reranker=False,
+            allowed_statuses={"current"},
+        )
         pages_path = index_directory / "clean_pages.jsonl"
         page_records = [
             json.loads(line)
             for line in pages_path.read_text(encoding="utf-8").splitlines()
             if line.strip()
         ]
+        chunks_path = index_directory / "chunks.jsonl"
+        locator_statuses: dict[tuple[Any, Any, Any], set[str]] = {}
+        page_statuses: dict[tuple[Any, Any], set[str]] = {}
+        if chunks_path.exists():
+            for line in chunks_path.read_text(encoding="utf-8").splitlines():
+                if not line.strip():
+                    continue
+                chunk = json.loads(line)
+                status = chunk.get("status")
+                if isinstance(status, str):
+                    doc = chunk.get("document")
+                    page = chunk.get("page")
+                    block = chunk.get("block")
+                    locator_statuses.setdefault((doc, page, block), set()).add(status)
+                    page_statuses.setdefault((doc, page), set()).add(status)
+        for record in page_records:
+            if record.get("status") == "unclassified":
+                doc = record.get("document")
+                page = record.get("page")
+                block = record.get("block")
+                statuses = locator_statuses.get((doc, page, block))
+                if not statuses and page is not None:
+                    statuses = page_statuses.get((doc, page))
+                if not statuses:
+                    continue
+                if "current" in statuses:
+                    record["status"] = "current"
+                elif len(statuses) == 1:
+                    record["status"] = next(iter(statuses))
+                elif "superseded" in statuses:
+                    record["status"] = "superseded"
         return cls(
             gateway,
             searcher,
@@ -240,8 +313,32 @@ class CompliancePipeline:
         ):
             raise ValueError("max_cost_usd must be a finite positive number")
 
+        effective_cap = (
+            min(max_cost_usd, self.settings.per_request_cap_usd)
+            if max_cost_usd is not None
+            else self.settings.per_request_cap_usd
+        )
+        request_meter = CostMeter(effective_cap)
+        try:
+            return self._run_validated(
+                scenario.strip(),
+                request_meter=request_meter,
+            )
+        except Exception as error:
+            setattr(
+                error,
+                "request_cost_usd",
+                request_meter.spent_usd if request_meter is not None else None,
+            )
+            raise
+
+    def _run_validated(
+        self,
+        scenario: str,
+        *,
+        request_meter: CostMeter | None,
+    ) -> dict[str, Any]:
         started = time.perf_counter()
-        request_meter = CostMeter(max_cost_usd) if max_cost_usd is not None else None
         completions: list[tuple[str, Completion]] = []
         understanding, calls = self._call_json(
             "understand",
@@ -260,7 +357,7 @@ class CompliancePipeline:
         )
         completions.extend(("understand", call) for call in calls)
 
-        sources = self._retrieve(understanding["search_queries"])
+        sources = self._retrieve([scenario.strip(), *understanding["search_queries"]])
         if not sources:
             answer = {
                 "plan": [],
@@ -317,7 +414,12 @@ class CompliancePipeline:
         for step, completion in completions:
             models_by_step[step] = completion.model
         usage = {
-            "cost_usd": round(sum(call.cost_usd for _, call in completions), 8),
+            "cost_usd": round(
+                request_meter.spent_usd
+                if request_meter is not None
+                else sum(call.cost_usd for _, call in completions),
+                8,
+            ),
             "input_tokens": sum(call.input_tokens for _, call in completions),
             "output_tokens": sum(call.output_tokens for _, call in completions),
             "latency_ms": round((time.perf_counter() - started) * 1000),
@@ -359,7 +461,7 @@ class CompliancePipeline:
                 if not isinstance(parsed, dict):
                     raise PipelineOutputError("response must be a JSON object")
                 return validator(parsed), completions
-            except json.JSONDecodeError as error:
+            except json.JSONDecodeError:
                 last_error = PipelineOutputError("response is not valid JSON")
             except PipelineOutputError as error:
                 last_error = error
@@ -389,10 +491,11 @@ class CompliancePipeline:
                 raise PipelineOutputError(f"{key} must be a list of non-empty strings")
             result[key] = [item.strip() for item in field]
         queries = result["search_queries"]
-        if not 3 <= len(queries) <= self.settings.max_queries:
+        if not queries:
             raise PipelineOutputError(
-                f"search_queries must contain between 3 and {self.settings.max_queries} items"
+                "search_queries must contain at least one query"
             )
+        result["search_queries"] = queries[: self.settings.max_queries]
         return result
 
     @staticmethod
@@ -457,27 +560,51 @@ class CompliancePipeline:
         return validated
 
     def _retrieve(self, queries: Sequence[str]) -> list[dict[str, Any]]:
-        rankings: list[list[str]] = []
-        sources_by_id: dict[str, dict[str, Any]] = {}
+        deduped_queries: list[str] = []
+        seen: set[str] = set()
         for query in queries:
-            hits = self.searcher.search(
-                query,
+            cleaned = " ".join(query.split())
+            key = cleaned.casefold()
+            if cleaned and key not in seen:
+                seen.add(key)
+                deduped_queries.append(cleaned)
+        if not deduped_queries:
+            return []
+
+        if hasattr(self.searcher, "search_batch"):
+            query_results = self.searcher.search_batch(  # type: ignore[attr-defined]
+                deduped_queries,
                 top_k=self.settings.candidate_k,
                 candidate_k=self.settings.candidate_k,
             )
-            # Include all statuses (current, amended_in_part, uncertain) but mark them
-            rankings.append([str(hit["chunk_id"]) for hit in hits])
-            for hit in hits:
+        else:
+            query_results = [
+                self.searcher.search(
+                    query,
+                    top_k=self.settings.candidate_k,
+                    candidate_k=self.settings.candidate_k,
+                )
+                for query in deduped_queries
+            ]
+
+        rankings: list[list[str]] = []
+        sources_by_id: dict[str, dict[str, Any]] = {}
+        for hits in query_results:
+            eligible_hits = [
+                hit for hit in hits if hit.get("status") == "current"
+            ]
+            rankings.append([str(hit["chunk_id"]) for hit in eligible_hits])
+            for hit in eligible_hits:
                 sources_by_id[str(hit["chunk_id"])] = hit
         scores = reciprocal_rank_fusion(rankings)
 
+        def weighted_score(chunk_id: str) -> float:
+            rank = int(sources_by_id[chunk_id].get("authority_rank", 3))
+            return scores[chunk_id] * (1.0 + 0.03 * (3 - min(max(rank, 1), 3)))
+
         ordered_ids = sorted(
             scores,
-            key=lambda chunk_id: (
-                -scores[chunk_id],
-                sources_by_id[chunk_id].get("authority_rank", 999),
-                chunk_id,
-            ),
+            key=lambda chunk_id: (-scores[chunk_id], chunk_id),
         )[: self.settings.top_k]
         return [
             {"source_id": f"S{index}", **sources_by_id[chunk_id]}
@@ -499,7 +626,7 @@ class CompliancePipeline:
                     "authority": source.get("authority"),
                     "authority_rank": source.get("authority_rank"),
                     "date": source.get("date"),
-                    "status": "CURRENT",
+                    "status": str(source.get("status", "unknown")).upper(),
                     "quality_flags": source.get("quality_flags", []),
                     "text": source["text"],
                 }
@@ -535,11 +662,17 @@ class CompliancePipeline:
                 for citation in entry["citations"]:
                     source = source_by_id.get(citation["source_id"])
                     quote = " ".join(citation["quote"].split())
-                    if source is None or source.get("status") != "current" or not quote:
+                    if (
+                        source is None
+                        or source.get("status") != "current"
+                        or not quote
+                    ):
                         continue
                     quote_words = list(WORD_RE.finditer(quote))
                     if len(quote_words) > self.settings.max_quote_words:
-                        quote = quote[: quote_words[self.settings.max_quote_words - 1].end()]
+                        quote = quote[
+                            : quote_words[self.settings.max_quote_words - 1].end()
+                        ]
                     document = str(source["document"])
                     page = source.get("page")
                     block = source.get("block")
@@ -563,7 +696,7 @@ class CompliancePipeline:
                             "question": claim_text,
                             "why_unclear": (
                                 "The draft did not provide a verifiable citation from "
-                                "a current source."
+                                "an eligible current source."
                             ),
                         }
                     )
@@ -589,11 +722,29 @@ class CompliancePipeline:
                     "id": claim["id"],
                     "section": claim["section"],
                     "claim": claim["claim"],
+                    **(
+                        {"why": claim["entry"]["why"].strip()}
+                        if claim["section"] == "plan"
+                        else {"alternative": claim["entry"]["alternative"].strip()}
+                    ),
                     "citations": claim["citations"],
                 }
                 for claim in claims
             ]
         }
+
+        expected_ids = {claim["id"] for claim in claims}
+
+        def validate_complete_results(
+            value: dict[str, Any],
+        ) -> dict[str, dict[str, Any]]:
+            validated = self._validate_verification(value)
+            if set(validated) != expected_ids:
+                raise PipelineOutputError(
+                    "verification results must contain exactly one judgment per claim"
+                )
+            return validated
+
         results, calls = self._call_json(
             "verify",
             [
@@ -604,14 +755,9 @@ class CompliancePipeline:
                 },
             ],
             max_tokens=self.settings.verify_max_tokens,
-            validator=self._validate_verification,
+            validator=validate_complete_results,
             request_meter=request_meter,
         )
-        expected_ids = {claim["id"] for claim in claims}
-        if set(results) != expected_ids:
-            raise PipelineOutputError(
-                "verification results must contain exactly one judgment per claim"
-            )
         for claim in claims:
             result = results[claim["id"]]
             if not result["supported"]:

@@ -9,19 +9,19 @@ from pathlib import Path
 from typing import Any, Protocol
 
 from dotenv import load_dotenv
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator
 
 from llm.gateway import (
-    apply_selected_routes,
     BudgetExceededError,
     ConfigurationError,
     GatewayError,
     LLMGateway,
     RateLimitedError,
     UpstreamTimeoutError,
+    apply_selected_routes,
 )
 from llm.pipeline import CompliancePipeline, PipelineError, load_settings
 
@@ -56,6 +56,13 @@ class PlanRequest(BaseModel):
             raise ValueError("scenario must be a string")
         return value.strip()
 
+    @field_validator("max_cost_usd", mode="before")
+    @classmethod
+    def reject_bool_max_cost(cls, value: Any) -> Any:
+        if isinstance(value, bool):
+            raise ValueError("max_cost_usd must be a number")
+        return value
+
 
 class CitationResponse(StrictResponseModel):
     document: str
@@ -86,10 +93,10 @@ class ModelUsageResponse(StrictResponseModel):
 
 
 class UsageResponse(StrictResponseModel):
-    cost_usd: float
-    input_tokens: int
-    output_tokens: int
-    latency_ms: int
+    cost_usd: float = Field(ge=0, allow_inf_nan=False)
+    input_tokens: int = Field(ge=0)
+    output_tokens: int = Field(ge=0)
+    latency_ms: int = Field(ge=0)
     models: list[ModelUsageResponse]
 
 
@@ -102,7 +109,7 @@ class PlanResponse(StrictResponseModel):
 
 def _positive_budget_from_env(name: str) -> float | None:
     value = os.environ.get(name)
-    if value is None:
+    if value is None or not value.strip():
         return None
     try:
         budget = float(value)
@@ -113,10 +120,25 @@ def _positive_budget_from_env(name: str) -> float | None:
     return budget
 
 
-def _error_response(error_type: str, message: str, status_code: int) -> JSONResponse:
+def _error_response(
+    error_type: str,
+    message: str,
+    status_code: int,
+    *,
+    request_cost_usd: float | None = None,
+) -> JSONResponse:
+    headers: dict[str, str] = {}
+    if (
+        isinstance(request_cost_usd, (int, float))
+        and not isinstance(request_cost_usd, bool)
+        and math.isfinite(request_cost_usd)
+        and request_cost_usd >= 0
+    ):
+        headers["X-Request-Cost-USD"] = f"{request_cost_usd:.8f}"
     return JSONResponse(
         status_code=status_code,
         content={"error": {"type": error_type, "message": message}},
+        headers=headers,
     )
 
 
@@ -158,6 +180,8 @@ def create_app(
                 app.state.pipeline = pipeline
             yield
         finally:
+            if pipeline is None:
+                app.state.pipeline = None
             if gateway is not None:
                 gateway.close()
 
@@ -182,50 +206,94 @@ def create_app(
             f"{'.'.join(str(part) for part in item['loc'])}: {item['msg']}"
             for item in error.errors()
         )
-        return _error_response("invalid_request", details, 422)
+        return _error_response("invalid_request", details, 422, request_cost_usd=0.0)
 
     @app.exception_handler(BudgetExceededError)
     async def budget_error_handler(_: Request, error: BudgetExceededError) -> JSONResponse:
-        return _error_response("budget_exceeded", str(error), 402)
+        return _error_response(
+            "budget_exceeded",
+            str(error),
+            402,
+            request_cost_usd=getattr(error, "request_cost_usd", None),
+        )
 
     @app.exception_handler(RateLimitedError)
     async def rate_limit_error_handler(_: Request, error: RateLimitedError) -> JSONResponse:
-        return _error_response("rate_limited", str(error), 429)
+        return _error_response(
+            "rate_limited",
+            str(error),
+            429,
+            request_cost_usd=getattr(error, "request_cost_usd", None),
+        )
 
     @app.exception_handler(UpstreamTimeoutError)
     async def timeout_error_handler(_: Request, error: UpstreamTimeoutError) -> JSONResponse:
-        return _error_response("upstream_timeout", str(error), 504)
+        return _error_response(
+            "upstream_timeout",
+            str(error),
+            504,
+            request_cost_usd=getattr(error, "request_cost_usd", None),
+        )
 
     @app.exception_handler(ConfigurationError)
     async def configuration_error_handler(
         _: Request,
         error: ConfigurationError,
     ) -> JSONResponse:
-        return _error_response("service_unavailable", str(error), 503)
+        return _error_response(
+            "service_unavailable",
+            str(error),
+            503,
+            request_cost_usd=getattr(error, "request_cost_usd", None),
+        )
 
     @app.exception_handler(GatewayError)
     async def gateway_error_handler(_: Request, error: GatewayError) -> JSONResponse:
-        return _error_response("upstream_error", str(error), 502)
+        return _error_response(
+            "upstream_error",
+            str(error),
+            502,
+            request_cost_usd=getattr(error, "request_cost_usd", None),
+        )
 
     @app.exception_handler(PipelineError)
     async def pipeline_error_handler(_: Request, error: PipelineError) -> JSONResponse:
-        return _error_response("upstream_error", str(error), 502)
+        return _error_response(
+            "upstream_error",
+            str(error),
+            502,
+            request_cost_usd=error.request_cost_usd,
+        )
 
     @app.exception_handler(ServiceUnavailableError)
     async def service_unavailable_handler(
         _: Request,
         error: ServiceUnavailableError,
     ) -> JSONResponse:
-        return _error_response("service_unavailable", str(error), 503)
+        return _error_response(
+            "service_unavailable",
+            str(error),
+            503,
+            request_cost_usd=0.0,
+        )
 
     @app.exception_handler(Exception)
     async def internal_error_handler(request: Request, error: Exception) -> JSONResponse:
+        request_id = getattr(request.state, "request_id", None)
         logger.error(
             "Unhandled API error request_id=%s",
-            getattr(request.state, "request_id", "unknown"),
+            request_id or "unknown",
             exc_info=(type(error), error, error.__traceback__),
         )
-        return _error_response("internal_error", "An unexpected error occurred.", 500)
+        response = _error_response(
+            "internal_error",
+            "An unexpected error occurred.",
+            500,
+            request_cost_usd=getattr(error, "request_cost_usd", None),
+        )
+        if request_id:
+            response.headers["x-request-id"] = request_id
+        return response
 
     @app.get("/health")
     def health(request: Request) -> dict[str, str]:
@@ -234,17 +302,38 @@ def create_app(
         return {"status": "ok"}
 
     @app.post("/v1/plan", response_model=PlanResponse)
-    def plan(request: Request, body: PlanRequest) -> PlanResponse:
+    def plan(
+        request: Request,
+        body: PlanRequest,
+        response: Response,
+    ) -> PlanResponse:
         active_pipeline: PipelineRunner | None = request.app.state.pipeline
         if active_pipeline is None:
             raise ServiceUnavailableError("The compliance pipeline is not initialized")
         cap = request.app.state.per_request_cap_usd
-        effective_cap = min(body.max_cost_usd, cap) if body.max_cost_usd else cap
+        effective_cap = (
+            min(body.max_cost_usd, cap) if body.max_cost_usd is not None else cap
+        )
         result = active_pipeline.run(body.scenario, max_cost_usd=effective_cap)
         try:
-            return PlanResponse.model_validate(result)
+            validated = PlanResponse.model_validate(result)
         except ValidationError as error:
-            raise PipelineError("The pipeline returned a response outside the API schema") from error
+            pipeline_error = PipelineError(
+                "The pipeline returned a response outside the API schema"
+            )
+            usage = result.get("usage") if isinstance(result, dict) else None
+            if isinstance(usage, dict):
+                cost = usage.get("cost_usd")
+                if (
+                    isinstance(cost, (int, float))
+                    and not isinstance(cost, bool)
+                    and math.isfinite(cost)
+                    and cost >= 0
+                ):
+                    pipeline_error.request_cost_usd = float(cost)
+            raise pipeline_error from error
+        response.headers["X-Request-Cost-USD"] = f"{validated.usage.cost_usd:.8f}"
+        return validated
 
     return app
 

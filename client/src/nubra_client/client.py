@@ -24,7 +24,7 @@ from nubra_client.exceptions import (
 )
 from nubra_client.models import PlanRequest, PlanResponse
 
-RETRYABLE_STATUS_CODES = frozenset({429, 502, 503, 504})
+RETRYABLE_STATUS_CODES = frozenset({408, 429, 502, 503, 504})
 ERROR_TYPES: dict[str, type[PlannerError]] = {
     "invalid_request": InvalidRequestError,
     "budget_exceeded": BudgetExceededError,
@@ -160,6 +160,16 @@ class PlannerClient:
             try:
                 response = self._http.post("/v1/plan", json=payload)
             except (httpx.TimeoutException, httpx.TransportError) as error:
+                if attempt < self.max_retries:
+                    time.sleep(
+                        _retry_delay(
+                            attempt,
+                            {},
+                            retry_backoff_seconds=self.retry_backoff_seconds,
+                            max_backoff_seconds=self.max_backoff_seconds,
+                        )
+                    )
+                    continue
                 raise TransportError(
                     "Could not complete the request to the Planner API"
                 ) from error
@@ -229,6 +239,16 @@ class AsyncPlannerClient:
             try:
                 response = await self._http.post("/v1/plan", json=payload)
             except (httpx.TimeoutException, httpx.TransportError) as error:
+                if attempt < self.max_retries:
+                    await asyncio.sleep(
+                        _retry_delay(
+                            attempt,
+                            {},
+                            retry_backoff_seconds=self.retry_backoff_seconds,
+                            max_backoff_seconds=self.max_backoff_seconds,
+                        )
+                    )
+                    continue
                 raise TransportError(
                     "Could not complete the request to the Planner API"
                 ) from error

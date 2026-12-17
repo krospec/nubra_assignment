@@ -147,6 +147,10 @@ def resolve_status(
         "topic": None,
     }
 
+    if record.get("status") == "uncertain":
+        result["status"] = "uncertain"
+        return result
+
     if metadata["status"] in {"superseded", "uncertain"}:
         return result
 

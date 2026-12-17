@@ -6,6 +6,7 @@ authority_ranks:
   nse_circular: 2
   nse_annexure: 2
   nse_faq: 3
+  sebi_draft: 3
 
 documents:
   "01_SEBI_2025-02-04_Retail-Algo-Framework.pdf":
@@ -87,10 +88,9 @@ documents:
     status: current
   "16_SEBI_2026-06_Trading-Software-and-2FA.pdf":
     issuer: SEBI
-    authority: sebi_circular
+    authority: sebi_draft
     date: "2026-06"
-    status: uncertain
-    retrieval: exclude_by_default
+    status: current
 
 amendments:
   - id: retail_algo_implementation_timeline

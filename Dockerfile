@@ -9,16 +9,29 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 WORKDIR /app
 
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends tesseract-ocr libgomp1 poppler-utils \
+    && apt-get install -y --no-install-recommends \
+        tesseract-ocr \
+        tesseract-ocr-eng \
+        libgomp1 \
+        poppler-utils \
     && rm -rf /var/lib/apt/lists/*
+
+# Install CPU-only PyTorch first to avoid pulling multi-GB CUDA wheels
+RUN python -m pip install --no-cache-dir \
+    --index-url https://download.pytorch.org/whl/cpu torch
 
 COPY requirements.txt ./requirements.txt
 RUN python -m pip install --no-cache-dir -r requirements.txt
 
-# Download embedding model
-RUN python -c "from sentence_transformers import SentenceTransformer; SentenceTransformer('BAAI/bge-small-en-v1.5', revision='5c38ec7c405ec4b44b94cc5a9bb96e735b38267a', device='cpu')"
+# Pre-download pinned embedding model (and optional reranker) at build time
+RUN python -c "from sentence_transformers import SentenceTransformer, CrossEncoder; \
+    SentenceTransformer('BAAI/bge-small-en-v1.5', revision='5c38ec7c405ec4b44b94cc5a9bb96e735b38267a', device='cpu'); \
+    CrossEncoder('cross-encoder/ms-marco-MiniLM-L6-v2', max_length=512, \
+        revision='233902d25c440f23af6f7d6e94d2946bac0bee0a', device='cpu')"
 
-# Copy all source code and documents
+# Prevent network calls to Hugging Face at runtime
+ENV HF_HUB_OFFLINE=1
+
 COPY api ./api
 COPY config ./config
 COPY documents ./documents
@@ -26,10 +39,13 @@ COPY eval ./eval
 COPY ingest ./ingest
 COPY llm ./llm
 COPY optimize ./optimize
+COPY tests ./tests
 COPY data/supersession.yaml ./data/supersession.yaml
 
-# Build search index at build time
-RUN python -m ingest.build_index --config config/search.yaml --chunks data/index/chunks.jsonl --output data/index
+RUN python -m ingest.extract \
+    && python -m ingest.clean \
+    && python -m ingest.chunk \
+    && python -m ingest.build_index --config config/search.yaml
 
 RUN mkdir -p /app/reports
 

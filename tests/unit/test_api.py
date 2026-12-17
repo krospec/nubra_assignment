@@ -1,19 +1,23 @@
 from __future__ import annotations
 
+import asyncio
 import os
+import threading
 import unittest
 from typing import Any
 from unittest.mock import patch
 
+import httpx
 from fastapi.testclient import TestClient
 
-from api.main import create_app
+from api.main import _positive_budget_from_env, create_app
 from llm.gateway import (
     BudgetExceededError,
     ConfigurationError,
     RateLimitedError,
     UpstreamTimeoutError,
 )
+from llm.pipeline import PipelineError
 
 
 class FakePipeline:
@@ -56,7 +60,27 @@ class FakePipeline:
         }
 
 
+class BarrierPipeline(FakePipeline):
+    def __init__(self, request_count: int) -> None:
+        super().__init__()
+        self.barrier = threading.Barrier(request_count)
+
+    def run(
+        self,
+        scenario: str,
+        *,
+        max_cost_usd: float | None = None,
+    ) -> dict[str, Any]:
+        result = super().run(scenario, max_cost_usd=max_cost_usd)
+        self.barrier.wait(timeout=10)
+        return result
+
+
 class APITests(unittest.TestCase):
+    def test_blank_budget_environment_values_are_treated_as_unset(self) -> None:
+        with patch.dict(os.environ, {"TOTAL_BUDGET_USD": "  "}):
+            self.assertIsNone(_positive_budget_from_env("TOTAL_BUDGET_USD"))
+
     def test_health_and_plan_return_the_exact_success_contract(self) -> None:
         pipeline = FakePipeline()
         with patch.dict(os.environ, {"PER_REQUEST_CAP_USD": "0.05"}):
@@ -80,6 +104,34 @@ class APITests(unittest.TestCase):
         )
         self.assertEqual(pipeline.calls, [("A broker is testing API access for retail clients.", 0.02)])
         self.assertTrue(response.headers.get("x-request-id"))
+
+    def test_api_completes_25_concurrent_requests(self) -> None:
+        request_count = 25
+        pipeline = BarrierPipeline(request_count)
+
+        async def send_requests() -> list[httpx.Response]:
+            transport = httpx.ASGITransport(app=app)
+            async with httpx.AsyncClient(
+                transport=transport,
+                base_url="http://planner.test",
+            ) as client:
+                return await asyncio.gather(
+                    *(
+                        client.post(
+                            "/v1/plan",
+                            json={"scenario": "A broker is testing concurrent API access."},
+                        )
+                        for _ in range(request_count)
+                    )
+                )
+
+        with patch.dict(os.environ, {"PER_REQUEST_CAP_USD": "0.05"}):
+            app = create_app(pipeline)
+            responses = asyncio.run(send_requests())
+
+        self.assertEqual(len(responses), request_count)
+        self.assertTrue(all(response.status_code == 200 for response in responses))
+        self.assertEqual(len(pipeline.calls), request_count)
 
     def test_per_request_cap_clamps_a_larger_client_budget(self) -> None:
         pipeline = FakePipeline()
@@ -140,6 +192,42 @@ class APITests(unittest.TestCase):
 
             self.assertEqual(response.status_code, status)
             self.assertEqual(response.json()["error"]["type"], error_type)
+
+    def test_api_error_reports_request_cost_without_changing_error_body(self) -> None:
+        error = UpstreamTimeoutError("provider timed out")
+        error.request_cost_usd = 0.012345678
+        pipeline = FakePipeline()
+        pipeline.error = error
+        with patch.dict(os.environ, {"PER_REQUEST_CAP_USD": "0.05"}):
+            app = create_app(pipeline)
+            with TestClient(app) as client:
+                response = client.post(
+                    "/v1/plan",
+                    json={"scenario": "A broker plans an API feature for clients."},
+                )
+
+        self.assertEqual(response.status_code, 504)
+        self.assertEqual(
+            response.json(),
+            {"error": {"type": "upstream_timeout", "message": "provider timed out"}},
+        )
+        self.assertEqual(response.headers["x-request-cost-usd"], "0.01234568")
+
+    def test_api_reports_cost_for_pipeline_output_errors(self) -> None:
+        error = PipelineError("invalid pipeline output")
+        error.request_cost_usd = 0.003
+        pipeline = FakePipeline()
+        pipeline.error = error
+        with patch.dict(os.environ, {"PER_REQUEST_CAP_USD": "0.05"}):
+            app = create_app(pipeline)
+            with TestClient(app) as client:
+                response = client.post(
+                    "/v1/plan",
+                    json={"scenario": "A broker plans an API feature for clients."},
+                )
+
+        self.assertEqual(response.status_code, 502)
+        self.assertEqual(response.headers["x-request-cost-usd"], "0.00300000")
 
 
 if __name__ == "__main__":

@@ -5,7 +5,7 @@ import unittest
 from typing import Any, Mapping, Sequence
 
 from llm.gateway import Completion, CostMeter
-from llm.pipeline import CompliancePipeline, quote_exists
+from llm.pipeline import CompliancePipeline, PipelineOutputError, quote_exists
 
 
 class FakeGateway:
@@ -52,6 +52,16 @@ class FakeSearch:
     ) -> list[dict[str, Any]]:
         self.queries.append(query)
         return self.hits
+
+    def search_batch(
+        self,
+        queries: Sequence[str],
+        *,
+        top_k: int = 10,
+        candidate_k: int = 40,
+    ) -> list[list[dict[str, Any]]]:
+        self.queries.extend(queries)
+        return [self.hits for _ in queries]
 
 
 def understanding_json() -> str:
@@ -164,7 +174,7 @@ class PipelineTests(unittest.TestCase):
         result = pipeline.run("A broker wants to provide API access to retail clients.")
 
         self.assertEqual(gateway.calls, ["understand", "draft", "verify"])
-        self.assertEqual(len(search.queries), 3)
+        self.assertEqual(len(search.queries), 4)
         self.assertEqual(
             set(result),
             {"plan", "not_allowed", "open_questions", "usage"},
@@ -273,6 +283,22 @@ class PipelineTests(unittest.TestCase):
 
         self.assertEqual(gateway.calls, ["understand", "understand"])
 
+    def test_pipeline_errors_retain_request_cost_spent_before_failure(self) -> None:
+        pipeline, gateway, _ = self.make_pipeline(understand_response="not json")
+        gateway.responses["understand"].append("still not json")
+        gateway.responses["understand"].append("not valid yet")
+
+        with self.assertRaisesRegex(
+            PipelineOutputError,
+            "output remained invalid",
+        ) as context:
+            pipeline.run(
+                "A broker is considering a new trading API.",
+                max_cost_usd=1.0,
+            )
+
+        self.assertAlmostEqual(context.exception.request_cost_usd, 0.003)
+
     def test_quote_check_accepts_small_ocr_differences_but_rejects_missing_text(self) -> None:
         self.assertTrue(
             quote_exists(
@@ -282,6 +308,24 @@ class PipelineTests(unittest.TestCase):
         )
         self.assertFalse(
             quote_exists("This sentence is not present.", "Different regulatory text.")
+        )
+        self.assertFalse(
+            quote_exists(
+                "alpha bravo charlie delta echo foxtrot",
+                (
+                    "alpha noise noise noise noise noise bravo noise noise noise noise "
+                    "noise charlie noise noise noise noise noise delta noise noise noise "
+                    "noise noise echo noise noise noise noise noise foxtrot"
+                ),
+            )
+        )
+
+    def test_verbatim_quote_check_rejects_a_near_match_that_changes_polarity(self) -> None:
+        self.assertFalse(
+            quote_exists(
+                "API access may not be provided through a unique vendor-client key.",
+                "API access may be provided through a unique vendor-client key.",
+            )
         )
 
 

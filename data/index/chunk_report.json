@@ -1,10 +1,10 @@
 {
-  "chunks": 5013,
+  "chunks": 4347,
   "status_counts": {
-    "current": 1957,
+    "current": 1983,
     "amended_in_part": 17,
-    "superseded": 728,
-    "uncertain": 2311
+    "superseded": 753,
+    "uncertain": 1594
   },
   "max_words": 350,
   "largest_chunk_words": 350

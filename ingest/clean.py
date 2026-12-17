@@ -19,6 +19,10 @@ FOOTNOTE_START_RE = re.compile(
     r"^\s*(?:\d+|\*)\s+(?:Inserted|Substituted|Omitted|Amended|Replaced)\b",
     re.IGNORECASE,
 )
+REGULATION_HEADING_RE = re.compile(
+    r"^\s*(?:\d+[A-Z]?\.|\([a-z0-9]+\)|CHAPTER\b)",
+    re.IGNORECASE,
+)
 
 
 def remove_prior_text(lines: list[str]) -> tuple[list[str], int]:
@@ -39,7 +43,12 @@ def remove_prior_text(lines: list[str]) -> tuple[list[str], int]:
             cleaned.append(prefix)
         removed_blocks += 1
         index += 1
-        while index < len(lines) and not FOOTNOTE_START_RE.match(lines[index]):
+        while (
+            index < len(lines)
+            and lines[index].strip()
+            and not FOOTNOTE_START_RE.match(lines[index])
+            and not REGULATION_HEADING_RE.match(lines[index])
+        ):
             index += 1
 
     return cleaned, removed_blocks

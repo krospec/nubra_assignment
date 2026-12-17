@@ -135,9 +135,10 @@ class PlannerClientTests(unittest.TestCase):
                 )
             ),
         )
-        with timeout_client:
-            with self.assertRaises(UpstreamTimeoutError):
-                timeout_client.plan("A broker wants API access for retail clients.")
+        with patch("nubra_client.client.time.sleep"):
+            with timeout_client:
+                with self.assertRaises(UpstreamTimeoutError):
+                    timeout_client.plan("A broker wants API access for retail clients.")
 
         calls = 0
 
@@ -146,14 +147,37 @@ class PlannerClientTests(unittest.TestCase):
             calls += 1
             raise httpx.ReadTimeout("Timed out", request=request)
 
-        with PlannerClient(
-            "https://planner.test",
-            max_retries=3,
-            transport=httpx.MockTransport(timed_out),
-        ) as client:
-            with self.assertRaises(TransportError):
-                client.plan("A broker wants API access for retail clients.")
-        self.assertEqual(calls, 1)
+        with patch("nubra_client.client.time.sleep"):
+            with PlannerClient(
+                "https://planner.test",
+                max_retries=3,
+                transport=httpx.MockTransport(timed_out),
+            ) as client:
+                with self.assertRaises(TransportError):
+                    client.plan("A broker wants API access for retail clients.")
+        self.assertEqual(calls, 4)
+
+    def test_sync_client_recovers_from_transient_transport_timeout(self) -> None:
+        calls = 0
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            nonlocal calls
+            calls += 1
+            if calls == 1:
+                raise httpx.ReadTimeout("Timed out", request=request)
+            return httpx.Response(200, json=plan_payload())
+
+        with patch("nubra_client.client.time.sleep") as sleep:
+            with PlannerClient(
+                "https://planner.test",
+                max_retries=1,
+                transport=httpx.MockTransport(handler),
+            ) as client:
+                response = client.plan("A broker wants API access for retail clients.")
+
+        self.assertIsInstance(response, PlanResponse)
+        self.assertEqual(calls, 2)
+        sleep.assert_called_once_with(0.25)
 
     def test_success_response_must_match_typed_schema(self) -> None:
         with PlannerClient(
@@ -194,6 +218,32 @@ class AsyncPlannerClientTests(unittest.IsolatedAsyncioTestCase):
                     502,
                     json={"error": {"type": "upstream_error", "message": "Retry"}},
                 )
+            return httpx.Response(200, json=plan_payload())
+
+        sleep = AsyncMock()
+        with patch("nubra_client.client.asyncio.sleep", new=sleep):
+            async with AsyncPlannerClient(
+                "https://planner.test",
+                max_retries=1,
+                retry_backoff_seconds=0.1,
+                transport=httpx.MockTransport(handler),
+            ) as client:
+                response = await client.plan(
+                    "A broker wants API access for retail clients."
+                )
+
+        self.assertIsInstance(response, PlanResponse)
+        self.assertEqual(calls, 2)
+        sleep.assert_awaited_once_with(0.1)
+
+    async def test_async_client_retries_transient_transport_timeout(self) -> None:
+        calls = 0
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            nonlocal calls
+            calls += 1
+            if calls == 1:
+                raise httpx.ReadTimeout("Timed out", request=request)
             return httpx.Response(200, json=plan_payload())
 
         sleep = AsyncMock()

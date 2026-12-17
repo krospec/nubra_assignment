@@ -26,6 +26,27 @@ class CleanTextTests(unittest.TestCase):
             ],
         )
 
+    def test_prior_text_removal_stops_at_blank_lines_and_regulation_headings(self) -> None:
+        lines = [
+            "1 Inserted by amendment. Prior to insertion, it read:",
+            "Old wording that should be omitted.",
+            "",
+            "2A. New regulation heading.",
+            "Current body text must remain.",
+            "2 Substituted by amendment. Prior to substitution, it read:",
+            "Old wording.",
+            "(a) Current subclause must remain.",
+        ]
+
+        cleaned, removed = remove_prior_text(lines)
+
+        self.assertEqual(removed, 2)
+        self.assertIn("2A. New regulation heading.", cleaned)
+        self.assertIn("Current body text must remain.", cleaned)
+        self.assertIn("(a) Current subclause must remain.", cleaned)
+        self.assertNotIn("Old wording that should be omitted.", cleaned)
+        self.assertNotIn("Old wording.", cleaned)
+
     def test_clean_record_strips_page_furniture_and_omitted_text(self) -> None:
         record = {
             "document": "14_SEBI_RA-Regulations_as-of-2026-10-10.pdf",
